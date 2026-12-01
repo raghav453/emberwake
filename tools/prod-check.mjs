@@ -85,23 +85,19 @@ try {
   await page.screenshot({ path: path.join(shots, 'p_play.jpg'), type: 'jpeg', quality: 90 });
   // the picture is not black: the canvas has light in it
   // (read inside a frame, after the game has drawn: the drawing buffer is not kept between frames)
-  const lum = await page.evaluate(
-    () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => {
-          const c = document.getElementById('c');
-          const t = document.createElement('canvas');
-          t.width = 64;
-          t.height = 36;
-          const g = t.getContext('2d');
-          g.drawImage(c, 0, 0, 64, 36);
-          const d = g.getImageData(0, 0, 64, 36).data;
-          let s = 0;
-          for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2];
-          done(s / (d.length / 4) / 3);
-        })
-      )
-  );
+  // Read the displayed compositor frame: skipped GPU draws may leave the transient WebGL drawing buffer empty.
+  await page.evaluate(() => { document.getElementById("ui").style.visibility = "hidden"; });
+  const displayed = await page.screenshot({ type: "png" });
+  await page.evaluate(() => { document.getElementById("ui").style.visibility = ""; });
+  const lum = await page.evaluate(async encoded => {
+    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const c = document.createElement("canvas"); c.width = 64; c.height = 36;
+    const ctx = c.getContext("2d"); ctx.drawImage(bitmap, 0, 0, 64, 36); bitmap.close();
+    const data = ctx.getImageData(0, 0, 64, 36).data; let total = 0;
+    for (let i = 0; i < data.length; i += 4) total += data[i] + data[i + 1] + data[i + 2];
+    return total / (data.length / 4) / 3;
+  }, displayed.toString("base64"));
   check('the world is drawn', lum > 8, 'mean level ' + lum.toFixed(1));
   check('new Archive objective on the HUD', (await page.getByText('Recover Eira’s memory lens from the pedestal beneath the broken rings.', { exact: false }).count()) > 0);
   const errors = logs.filter((l) => /^\[(error|pageerror)\]/.test(l));
