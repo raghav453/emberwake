@@ -359,6 +359,11 @@ export class Water {
     this.reflRT = null;
     this.virtual = new THREE.PerspectiveCamera();
     this.virtual.layers.set(0);
+    this._reflFrame=0;
+    this.reflectionStats={rendered:0,skipped:0};
+    this._visibility=[0,1].map(()=>({pending:[],free:[],seen:true,frame:-1,active:null}));
+    this._reflectionPosition=new THREE.Vector3(Infinity,Infinity,Infinity);
+    this._reflectionRotation=new THREE.Quaternion();
 
     const U = (this.uniforms = sharedUniforms({
       uSea: { value: 0.6 },
@@ -398,6 +403,16 @@ export class Water {
       m.matrixAutoUpdate = false;
       scene.add(m);
     }
+    const gl=engine.renderer.getContext();
+    [this.near,this.far].forEach((mesh,i)=>{
+      const state=this._visibility[i];
+      mesh.onBeforeRender=()=>{
+        if(state.pending.length>=3)return;
+        const query=state.free.pop()||gl.createQuery();if(!query)return;
+        state.active=query;gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE,query);
+      };
+      mesh.onAfterRender=()=>{if(!state.active)return;gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);state.pending.push({query:state.active,frame:this._reflFrame});state.active=null;};
+    });
     this.cell = CELL;
 
     this._buildRiver(scene);
@@ -491,6 +506,19 @@ export class Water {
   /** Mirror the camera in the water plane and draw the world (layer 0) into the reflection target. */
   _renderReflection(renderer, scene, camera) {
     if (camera.position.y <= 0.05) return;
+    this._reflFrame++;
+    const gl=renderer.getContext();
+    for(const state of this._visibility){
+      while(state.pending.length && gl.getQueryParameter(state.pending[0].query,gl.QUERY_RESULT_AVAILABLE)){
+        const entry=state.pending.shift();state.seen=!!gl.getQueryParameter(entry.query,gl.QUERY_RESULT);state.frame=entry.frame;state.free.push(entry.query);
+      }
+    }
+    // Transparent water is drawn after terrain. Its nonblocking GPU queries tell us when no
+    // reflected pixels reached the screen. Keep full reflection detail whenever it is visible.
+    const hidden=this._visibility.every(state=>!state.seen && state.frame>=this._reflFrame-3);
+    const nearPose=this._reflectionPosition.distanceToSquared(camera.position)<.16 && Math.abs(this._reflectionRotation.dot(camera.quaternion))>.9995;
+    if(this.reflRT && hidden && nearPose){this.reflectionStats.skipped++;return;}
+    this.reflectionStats.rendered++;this._reflectionPosition.copy(camera.position);this._reflectionRotation.copy(camera.quaternion);
     const e = this.engine;
     const w = Math.max(2, e.w >> 1),
       h = Math.max(2, e.h >> 1);

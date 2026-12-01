@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-01",
+  "hardware": "Intel UHD Graphics / Core i5-1035G1 / approximately 16 GB memory",
+  "browser": "Isolated installed Chrome, hardware accelerated, 1366 x 768",
+  "observations": {
+    "previousRelease": {"loadingSeconds":34.985,"frameRate":9.699,"oneSecondTravelMetres":1.693,"preset":"high"},
+    "updatedHigh": {"loadingSeconds":16.588,"frameRate":10.565,"oneSecondTravelMetres":4.181,"preset":"high"},
+    "optionalPerformance": {"loadingSeconds":4.678,"warmCache":true,"frameRate":17.13,"oneSecondTravelMetres":4.01,"preset":"performance"}
+  },
+  "verification": {
+    "highGrassCells":132224,
+    "fullGroundTextureBytesIdentical":true,
+    "normalMovementAtLowFrameRates":true,
+    "atMostOneDrawPerAnimationFrame":true,
+    "boundedGpuQueue":true,
+    "continuedSimulationWhileGpuBusy":true,
+    "campaignSmokeChecks":35,
+    "logicTests":11
+  },
+  "limitations": "Short local measurements vary with scene, thermal state and other GPU activity. Stable 30 FPS was not achieved on this integrated GPU. Performance is optional and trades lighter grass, shadows and effects for responsiveness; High remains unchanged by default."
+}

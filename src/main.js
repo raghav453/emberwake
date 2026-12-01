@@ -60,7 +60,7 @@ async function boot() {
     if (lost) return;
     const dt = (now - last) / 1000;
     last = now;
-    if (!game.manual) game.frame(dt);
+    if (!game.manual) game.advance(dt);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

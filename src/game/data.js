@@ -543,4 +543,4 @@ export const PRIME_HUNTS = {
 
 export const GAME_TITLE = 'Emberwake';
 export const GAME_SUBTITLE = 'Echoes of Veyr';
-export const GAME_VERSION = '1.0 · The remembered isle';
+export const GAME_VERSION = '1.0.1 · The remembered isle';

@@ -4,11 +4,11 @@ A dark-fantasy browser mystery about restoring the past and deciding what deserv
 
 **[Play Emberwake](https://raghav453.github.io/emberwake/)** · **[Portfolio case study](docs/PORTFOLIO-CASE-STUDY.md)** · **[Credits](CREDITS.md)**
 
-[Gameplay trailer](https://github.com/raghav453/emberwake/releases/download/v1.0.0/emberwake-gameplay.mp4) · [Source package](https://github.com/raghav453/emberwake/releases/download/v1.0.0/emberwake-source.zip)
+[Gameplay trailer](https://github.com/raghav453/emberwake/releases/download/v1.0.0/emberwake-gameplay.mp4) · [Source package](https://github.com/raghav453/emberwake/releases/download/v1.0.1/emberwake-source.zip)
 
 ![The Silent Archive](media/archive-cover.jpg)
 
-## The remembered isle · 1.0
+## The remembered isle · 1.0.1
 
 Enter directly, with no account. Recover Eira’s lens at the Silent Archive, recall its celestial configuration, and choose the memory that returns. At the Drowned Scriptorium, bind missing bridges into walkable stone and recover the keeper’s ledger. Reconstruct the Beacon Heart’s final night in an order shaped by your earlier choice. Keep an amber watch, or return the memories in a new dawn.
 
@@ -25,6 +25,8 @@ node tools/dev-server.mjs 8930
 Open http://localhost:8930/ and keep the server running. A static host needs index.html, dist/, assets/, media/, LICENSE and CREDITS.md. Paths are relative and work under a portfolio subdirectory.
 
 Progress is saved in this browser. Clearing site data clears the save. Cloud saves and touch controls are outside this release’s scope.
+
+The 1.0.1 performance update speeds up loading and keeps movement responsive on slower machines while preserving visual settings. See [the validation and limits](docs/PERFORMANCE-UPDATE.md).
 
 ## Controls
 
@@ -43,15 +45,16 @@ At the cauldron, circle the mouse to stir. Hold Space for bellows, C for the dam
 
 ## Graphics and loading
 
-High quality, render scale 1, and disabled automatic quality reduction are the defaults. Original terrain, water, shadows, shaders, material detail and quality tiers are retained. Exact geometry is prepared during development and loaded from compressed arrays, reducing browser construction work. Settings still offer the player Low through Ultra.
+High quality, render scale 1, and disabled automatic quality reduction are the defaults. Original terrain, water, shadows, shaders, material detail and quality tiers are retained. Exact geometry is prepared during development and loaded from compressed arrays, reducing browser construction work. Settings offer Low through Ultra, plus an optional Performance preset that retains full resolution and detailed art while using lighter reflections and light shafts. High remains the default.
 
-The game loads a roughly 28 MB compressed world, plus its code and fonts. Startup depends on connection and graphics hardware; see the case study for measured local results.
+The game loads a roughly 28 MB compressed world and 10 MB of prepared visual assets, plus code and fonts. Startup depends on connection and graphics hardware; see the case study for measured local results.
 
 ## Develop and verify
 
 ```sh
 npm install
 npm run prepare
+npm run prepare:visuals
 npm run build
 npm test
 node tools/prepared-check.mjs

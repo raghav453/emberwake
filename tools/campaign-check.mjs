@@ -24,7 +24,8 @@ try{
  const started=Date.now();await page.goto(url+'/?still=1&dev=1');await page.waitForFunction(()=>window.DONE,null,{timeout:180000});
  console.log('Cold startup '+((Date.now()-started)/1000).toFixed(1)+'s');
  check('High quality, full scale and no automatic reduction',await ev(()=>TP.engine.quality==='high'&&TP.game.settings.renderScale===1&&!TP.game.settings.autoQuality));
- for(const archive of ['names','shelter'])for(const ledger of ['truth','mercy'])for(const ending of ['keep','release']){
+ const quick=process.argv.includes('--quick');
+ for(const archive of quick?['names']:['names','shelter'])for(const ledger of quick?['truth']:['truth','mercy'])for(const ending of quick?['release']:['keep','release']){
   console.log('CAMPAIGN '+[archive,ledger,ending].join('/'));
   await ev(()=>TP.play());await step();
   await use('Eira’s memory lens');
@@ -71,5 +72,5 @@ try{
  check('case file retains reconstruction notes',await page.locator('.ew-memory-notebook').count()===1);
  await page.screenshot({path:'shots/campaign-casefile.jpg',quality:94});
  check('no browser errors',!logs.some(l=>/^\[(error|pageerror)\]/.test(l)));
- fs.mkdirSync('docs',{recursive:true});fs.writeFileSync('docs/QA-RESULTS.json',JSON.stringify({date:'2026-12-01',checks:checks.length,passed:checks,browser:'Installed Chrome, isolated headless context',humanPlaytesting:false},null,2));
+ fs.mkdirSync('docs',{recursive:true});fs.writeFileSync(quick?'docs/PERFORMANCE-CAMPAIGN-QA.json':'docs/QA-RESULTS.json',JSON.stringify({date:'2026-12-01',checks:checks.length,passed:checks,browser:'Installed Chrome, isolated headless context',humanPlaytesting:false},null,2));
 }finally{await browser.close();server.close();}

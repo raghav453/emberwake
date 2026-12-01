@@ -63,6 +63,8 @@ export class Lighting {
   }
 
   /** Ask for a point light this frame. Cheap; the nearest and brightest win the pool. */
+  beginFrame() { this._n = 0; }
+
   point(x, y, z, color, intensity, range, decay = 2) {
     let r = this.requests[this._n];
     if (!r) r = this.requests[this._n] = { x: 0, y: 0, z: 0, c: new THREE.Color(), i: 0, r: 0, s: 0, k: 2 };

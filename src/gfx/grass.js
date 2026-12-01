@@ -7,8 +7,10 @@ import { addPatch, after } from './patch.js';
 import { LAYER_MAIN_ONLY } from './engine.js';
 
 const VERT_PARS = /* glsl */ `
+attribute float aGrassIndex;
 uniform vec4 uGrass;  // cell size, cells per side, fade-out start, fade-out end
 uniform vec4 uGrassB; // fade-in start, fade-in end, blade width, blade height
+uniform vec4 uGrassPlanes[6];
 varying vec3 vGrassCol;
 `;
 
@@ -16,22 +18,27 @@ const VERT_MAIN = /* glsl */ `
 vec3 tpGrassPos;
 {
   float gN = uGrass.y, gCell = uGrass.x, gL = gN * gCell;
-  float gid = float(gl_InstanceID);
+  float gid = aGrassIndex;
   vec2 gBase = (vec2(mod(gid, gN), floor(gid / gN)) + 0.5) * gCell;
   vec2 gCellW = gBase + floor((cameraPosition.xz - gBase) / gL + 0.5) * gL;
   vec2 gId = floor(gCellW / gCell);
   float h1 = tpHash21(gId), h2 = tpHash21(gId + 17.31), h3 = tpHash21(gId * 1.7 + 5.1);
   vec2 gPos = gCellW + (vec2(h1, h2) - 0.5) * gCell;
+  float gy = tpHeight(gPos);
+  float dist = distance(vec3(gPos.x, gy, gPos.y), cameraPosition);
+  if (dist >= uGrass.w || dist <= uGrassB.x) { gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
+  for (int gp=0;gp<6;gp++) {
+    if(dot(uGrassPlanes[gp],vec4(gPos.x,gy+1.0,gPos.y,1.0)) < -4.0) { gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
+  }
   vec2 luv = tpLandUV(gPos);
   vec4 mA = texture2D(uMaskA, luv);
   vec4 mB = texture2D(uMaskB, luv);
   vec4 fx = texture2D(uFxTex, luv);
-  float gy = tpHeight(gPos);
-  float dist = distance(vec3(gPos.x, gy, gPos.y), cameraPosition);
   float fade = (1.0 - smoothstep(uGrass.z, uGrass.w, dist)) * smoothstep(uGrassB.x, uGrassB.y, dist);
   float clump = texture2D(uNoiseTex, gPos * 0.021).a;
   float dens = mA.a * (0.55 + 0.75 * clump) + fx.b;
   float alive = smoothstep(h3 - 0.08, h3 + 0.08, dens) * fade * (1.0 - fx.r);
+  if(alive <= 0.0) { gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
 
   float b = position.z;
   float hb = tpHash21(gId + b * 7.7 + 3.3);
@@ -124,6 +131,7 @@ function ring(blades, segs, uniforms) {
     (shader) => {
       shader.uniforms.uGrass = uniforms.uGrass;
       shader.uniforms.uGrassB = uniforms.uGrassB;
+      shader.uniforms.uGrassPlanes = uniforms.uGrassPlanes;
       shader.vertexShader = after(shader.vertexShader, '#include <common>', VERT_PARS, 'grass pars');
       shader.vertexShader = after(shader.vertexShader, '#include <beginnormal_vertex>', VERT_MAIN, 'grass main');
       shader.vertexShader = after(shader.vertexShader, '#include <begin_vertex>', 'transformed = tpGrassPos;', 'grass pos');
@@ -157,15 +165,20 @@ function ring(blades, segs, uniforms) {
 }
 
 export class Grass {
-  constructor(engine) {
+  constructor(engine, terrain = null) {
     this.engine = engine;
+    this.terrain = terrain;
     this.group = new THREE.Group();
     this.group.name = 'grass';
-    this.nearU = { uGrass: { value: new THREE.Vector4() }, uGrassB: { value: new THREE.Vector4(-2, -1, 0.024, 0.52) } };
-    this.farU = { uGrass: { value: new THREE.Vector4() }, uGrassB: { value: new THREE.Vector4(13, 19, 0.1, 0.6) } };
+    this.planes={value:Array.from({length:6},()=>new THREE.Vector4())};
+    this.frustum=new THREE.Frustum();this.projection=new THREE.Matrix4();
+    this.nearU = { uGrass: { value: new THREE.Vector4() }, uGrassB: { value: new THREE.Vector4(-2, -1, 0.024, 0.52) },uGrassPlanes:this.planes };
+    this.farU = { uGrass: { value: new THREE.Vector4() }, uGrassB: { value: new THREE.Vector4(13, 19, 0.1, 0.6) },uGrassPlanes:this.planes };
     this.near = ring(5, 3, this.nearU);
     this.far = ring(3, 2, this.farU);
-    this.group.add(this.near, this.far);
+    this.tiles = [];
+    this._lastX = Infinity;
+    this._lastZ = Infinity;
     engine.scene.add(this.group);
     this.setDensity(engine.q.grass);
   }
@@ -181,13 +194,55 @@ export class Grass {
     // sparser lattices get wider blades so the moor stays covered
     this.nearU.uGrassB.value.z = 0.026 * Math.min(1.8, 280 / nN);
     this.farU.uGrassB.value.z = 0.1 * Math.min(1.8, 232 / nF);
-    this.near.geometry.instanceCount = nN * nN;
-    this.far.geometry.instanceCount = nF * nF;
+    for (const tile of this.tiles) { this.group.remove(tile.mesh); tile.mesh.geometry.dispose(); }
+    this.tiles.length = 0;
+    // Keep every original lattice cell and blade. Separate spatial batches let the renderer
+    // discard grass behind the camera before running its expensive vertex shader.
+    for (const [base, n, length] of [[this.near, nN, LN], [this.far, nF, LF]]) {
+      const cell=length/n;
+      for (let z=0; z<n; z+=32) for(let x=0; x<n; x+=32) {
+        const nx=Math.min(32,n-x),nz=Math.min(32,n-z),ids=new Float32Array(nx*nz);
+        for(let j=0,k=0;j<nz;j++)for(let i=0;i<nx;i++)ids[k++]=(z+j)*n+x+i;
+        const geo=new THREE.InstancedBufferGeometry();
+        geo.setIndex(base.geometry.index);
+        for(const [name,attribute]of Object.entries(base.geometry.attributes))geo.setAttribute(name,attribute);
+        geo.setAttribute('aGrassIndex',new THREE.InstancedBufferAttribute(ids,1));
+        geo.instanceCount=ids.length;geo.boundingSphere=new THREE.Sphere();geo.boundingBox=new THREE.Box3();
+        const mesh=new THREE.Mesh(geo,base.material);mesh.matrixAutoUpdate=false;mesh.frustumCulled=true;
+        mesh.castShadow=false;mesh.receiveShadow=true;mesh.layers.set(LAYER_MAIN_ONLY);
+        this.group.add(mesh);this.tiles.push({mesh,x,z,nx,nz,cell,length});
+      }
+    }
+    this._lastX=this._lastZ=Infinity;
   }
 
   update() {
     if (this.engine.q.grass !== this.density) this.setDensity(this.engine.q.grass);
     // no grass to draw from high above the island
-    this.group.visible = shared.uCamPos.value.y < 200;
+    const cam=this.engine.camera.position;
+    this.projection.multiplyMatrices(this.engine.camera.projectionMatrix,this.engine.camera.matrixWorldInverse);this.frustum.setFromProjectionMatrix(this.projection);
+    this.frustum.planes.forEach((plane,i)=>this.planes.value[i].set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant));
+    this.group.visible = cam.y < 200;
+    if(cam.x===this._lastX && cam.z===this._lastZ)return;
+    this._lastX=cam.x;this._lastZ=cam.z;
+    const T=this.terrain;
+    for(const t of this.tiles){
+      let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+      for(let i=t.x;i<t.x+t.nx;i++){const b=(i+.5)*t.cell,w=b+Math.floor((cam.x-b)/t.length+.5)*t.length;x0=Math.min(x0,w);x1=Math.max(x1,w);}
+      for(let j=t.z;j<t.z+t.nz;j++){const b=(j+.5)*t.cell,w=b+Math.floor((cam.z-b)/t.length+.5)*t.length;z0=Math.min(z0,w);z1=Math.max(z1,w);}
+      // Terrain samples bound the displaced shader geometry. Extra space covers blade lean,
+      // wind, growth and all jitter, so visible blades are never clipped at a tile edge.
+      x0-=4;x1+=4;z0-=4;z1+=4;
+      let y0=-80,y1=120;
+      if(T){
+        y0=Infinity;y1=-Infinity;
+        const ax=Math.max(0,Math.floor((x0+T.half)/T.cell)-1),bx=Math.min(T.n-1,Math.ceil((x1+T.half)/T.cell)+1);
+        const az=Math.max(0,Math.floor((z0+T.half)/T.cell)-1),bz=Math.min(T.n-1,Math.ceil((z1+T.half)/T.cell)+1);
+        for(let z=az;z<=bz;z++)for(let x=ax;x<=bx;x++){const h=T.h[z*T.n+x];y0=Math.min(y0,h);y1=Math.max(y1,h);}
+        if(!Number.isFinite(y0)){y0=-80;y1=120;}
+      }
+      const box=t.mesh.geometry.boundingBox;box.min.set(x0,y0-2,z0);box.max.set(x1,y1+6,z1);
+      box.getBoundingSphere(t.mesh.geometry.boundingSphere);
+    }
   }
 }

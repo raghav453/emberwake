@@ -12,6 +12,7 @@ import { clamp, damp, lerp, smoothstep, easeInOutCubic } from '../core/math.js';
 import { Engine } from '../gfx/engine.js';
 import { Particles } from '../gfx/particles.js';
 import { Icons } from '../gfx/icons.js';
+import { loadPreparedIcons } from '../gfx/prepared-visuals.js';
 import { createWorld } from '../world/world.js';
 import { drawMap } from '../world/mapimage.js';
 import { WORLD, SCAR, RIVER } from '../world/heightmap.js';
@@ -34,7 +35,7 @@ import { Campaign } from './campaign.js';
 const SAVE_KEY = 'emberwake.save.v1';
 const SETTINGS_KEY = 'emberwake.settings.v1';
 const DEFAULTS = { quality: 'high', renderScale: 1, fov: 72, sensitivity: 1, invertY: false, master: 0.8, music: 0.7, sfx: 0.9, shake: true, grain: true, hints: true, autoQuality: false };
-const QUALITY_ORDER = ['low', 'medium', 'high', 'ultra'];
+const QUALITY_ORDER = ['low', 'medium', 'performance', 'high', 'ultra'];
 
 const HOUR_SECONDS = 110; // one hour of the isle's day, in seconds of play
 const START_HOUR = 17.85;
@@ -184,6 +185,7 @@ export class Game {
     };
     await tick(0, 'Raising the island');
     const e = (this.engine = new Engine(this.canvas, { quality: s.quality, renderScale: s.renderScale }));
+    const iconsReady=loadPreparedIcons();
     e.setFov(s.fov);
     e.post.grade.fade = 1;
     this._grain = e.post.grade.grain;
@@ -221,9 +223,8 @@ export class Game {
     e.update(0.016);
     e.sky.updateEnvironment(e.scene, true);
     try {
-      const icons = new Icons(e);
-      icons.renderAll(data);
-      this.icons = icons;
+      this.icons = await iconsReady;
+      if(!this.icons){const icons = new Icons(e);icons.renderAll(data);this.icons=icons;}
     } catch (err) {
       console.error('[icons] ' + err.message);
     }
@@ -908,7 +909,14 @@ export class Game {
   }
 
   // ================================================================================ the frame
-  frame(rawDt) {
+  advance(realDt) {
+    const elapsed=clamp(realDt,0,.25),steps=Math.max(1,Math.ceil(elapsed/.05)),dt=elapsed/steps;
+    const ready=this.engine.canRender(),renderTime=(this._pendingRenderTime||0)+elapsed;
+    for(let i=0;i<steps;i++)this.frame(dt,i===steps-1&&ready,renderTime);
+    this._pendingRenderTime=ready?0:renderTime;
+  }
+
+  frame(rawDt, draw = true, renderDt = rawDt) {
     if (!this.ready) return;
     const st = this.state,
       e = this.engine,
@@ -937,6 +945,7 @@ export class Game {
     }
 
     if (sim > 0) {
+      e.lighting.beginFrame();
       this._clock(sim, mode);
       // --- the body
       if (mode !== 'title' && mode !== 'story') this.player.update(sim, input, { control, carrying: !!this.ents.held });
@@ -989,11 +998,12 @@ export class Game {
     this.ui.update(dt);
 
     // --- draw (a still screen is drawn a few times, then left alone)
-    if (!frozen || this._hold > 0) {
+    if (draw && (!frozen || this._hold > 0)) {
+      if(frozen){e.lighting.beginFrame();this.fx.update(0);}
       if (this._hold > 0) this._hold--;
-      e.update(sim);
-      this.world.update(sim);
-      e.render(rawDt > 0 ? rawDt : dt);
+      e.update(frozen ? 0 : renderDt);
+      this.world.update(frozen ? 0 : renderDt);
+      e.render(renderDt > 0 ? renderDt : dt);
     }
     input.endFrame();
 

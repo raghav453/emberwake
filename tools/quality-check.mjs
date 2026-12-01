@@ -6,4 +6,6 @@ try{
  assert.ok(await page.evaluate(()=>TP.game.settings.quality==='high'&&TP.game.settings.renderScale===1&&!TP.game.settings.autoQuality));
  assert.ok(await page.evaluate(()=>{TP.game.actions.setSetting('autoQuality',true);return !TP.game.settings.autoQuality;}));
  console.log('PASS legacy settings and setting changes cannot re-enable automatic quality reduction.');
+ assert.ok(await page.evaluate(()=>{const g=TP.game,before={...g.engine.q},size=[g.engine.w,g.engine.h];g.actions.setSetting('quality','performance');return ['scale','pixels','detail'].every(k=>g.engine.q[k]===before[k])&&g.engine.w===size[0]&&g.engine.h===size[1]&&!g.engine.q.vol&&!g.engine.q.reflect&&g.settings.renderScale===1&&g.engine.post.fxaa;}));
+ console.log('PASS optional Performance mode preserves full resolution and model detail, with explicit lighter scenery and effects.');
 }finally{await browser.close();server.close();}

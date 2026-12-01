@@ -92,7 +92,7 @@ function createMenu() {
 const pct = (v) => Math.round(v * 100) + ' %';
 const SETTINGS = [
   { group: 'Picture' },
-  { key: 'quality', label: 'Quality', type: 'choice', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']] },
+  { key: 'quality', label: 'Quality', type: 'choice', options: [['low', 'Low'], ['medium', 'Medium'], ['performance', 'Performance · lighter effects'], ['high', 'High'], ['ultra', 'Ultra']] },
   { key: 'renderScale', label: 'Render scale', type: 'range', min: 0.5, max: 1, step: 0.05, fmt: pct },
   { key: 'fov', label: 'Field of view', type: 'range', min: 60, max: 100, step: 1, fmt: (v) => Math.round(v) + '°' },
   { key: 'grain', label: 'Film grain', type: 'toggle' },

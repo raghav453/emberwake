@@ -287,6 +287,12 @@ export class Sky {
   /** Re-bake the sky into the scene's environment map now and then. */
   updateEnvironment(scene, force = false) {
     if (!force && this._envAge < 2.5) return;
+    const values=[];
+    for(const key of ['uZenith','uHorizon','uGlowCol','uCloudLit','uCloudDark','uSunPos','uMoonPos','uSunDisc','uMoonCol']){
+      const value=this.uniforms[key].value;values.push(...(value.isColor?[value.r,value.g,value.b]:[value.x,value.y,value.z]));
+    }
+    if(!force && this._envValues && this._envAge<12 && values.every((v,i)=>Math.abs(v-this._envValues[i])/Math.max(1,Math.abs(v),Math.abs(this._envValues[i]))<.008))return;
+    this._envValues=values;
     this._envAge = 0;
     this.uniforms.uEnv.value = 1;
     this.envMesh.scale.setScalar(10);

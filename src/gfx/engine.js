@@ -14,6 +14,7 @@ import { damp, lerp, clamp } from '../core/math.js';
 export const QUALITY = {
   low: { scale: 0.7, pixels: 2.1e6, msaa: 0, shadow: 1024, shadowFar: 110, vol: false, reflect: false, grass: 0.35, detail: 0.6 },
   medium: { scale: 0.85, pixels: 3.0e6, msaa: 0, shadow: 2048, shadowFar: 150, vol: true, reflect: false, grass: 0.65, detail: 0.8 },
+  performance: { scale: 1.0, pixels: 4.2e6, msaa: 0, shadow: 1024, shadowFar: 110, vol: false, reflect: false, grass: 0.35, detail: 1.0 },
   high: { scale: 1.0, pixels: 4.2e6, msaa: 4, shadow: 2048, shadowFar: 190, vol: true, reflect: true, grass: 1.0, detail: 1.0 },
   ultra: { scale: 1.0, pixels: 8.4e6, msaa: 4, shadow: 4096, shadowFar: 230, vol: true, reflect: true, grass: 1.5, detail: 1.25 },
 };
@@ -176,6 +177,12 @@ export class Engine {
   }
 
   /** Draw the frame. */
+  canRender() {
+    const frames=this._frameFences ||= [],gl=this.renderer.getContext();
+    while(frames.length){const status=gl.clientWaitSync(frames[0],0,0);if(status===gl.TIMEOUT_EXPIRED)break;gl.deleteSync(frames.shift());}
+    return frames.length<2;
+  }
+
   render(dt) {
     const r = this.renderer,
       cam = this.camera;
@@ -194,6 +201,10 @@ export class Engine {
     this.stats.calls = r.info.render.calls;
     this.stats.tris = r.info.render.triangles;
     this.post.render(this.main, cam, this.lighting, dt);
+    const gl=r.getContext();
+    const frames=this._frameFences ||= [];
+    while(frames.length>=2)gl.deleteSync(frames.shift());
+    frames.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0));gl.flush();
     this._acc += dt;
     this._frames++;
     if (this._acc >= 0.5) {
