@@ -4,6 +4,8 @@ A dark-fantasy browser mystery about restoring the past and deciding what deserv
 
 **[Play Emberwake](https://raghav453.github.io/emberwake/)** · **[Portfolio case study](docs/PORTFOLIO-CASE-STUDY.md)** · **[Credits](CREDITS.md)**
 
+[Gameplay trailer](https://github.com/raghav453/emberwake/releases/download/v1.0.0/emberwake-gameplay.mp4) · [Source package](https://github.com/raghav453/emberwake/releases/download/v1.0.0/emberwake-source.zip)
+
 ![The Silent Archive](media/archive-cover.jpg)
 
 ## The remembered isle · 1.0

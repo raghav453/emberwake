@@ -106,6 +106,8 @@ function loadSettings() {
   s.renderScale = clamp(s.renderScale, 0.5, 1);
   s.fov = clamp(s.fov, 60, 100);
   s.sensitivity = clamp(s.sensitivity, 0.2, 3);
+  // Earlier-edition preferences must not re-enable automatic visual downgrades.
+  s.autoQuality = false;
   return s;
 }
 
@@ -428,6 +430,7 @@ export class Game {
   _setSetting(key, value, byHand) {
     const s = this.settings;
     if (!(key in DEFAULTS)) return;
+    if (key === 'autoQuality') value = false;
     s[key] = value;
     const e = this.engine;
     if (key === 'quality') {

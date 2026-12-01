@@ -249,5 +249,23 @@
     "no browser errors"
   ],
   "browser": "Installed Chrome, isolated headless context",
-  "humanPlaytesting": false
+  "humanPlaytesting": false,
+  "additionalVerification": {
+    "logicTests": 11,
+    "preparedModelVariants": 401,
+    "exactTerrainAndGeometry": true,
+    "fallbackBytesIdentical": true,
+    "legacyQualityPreferences": "passed",
+    "localStaticRelease": "passed",
+    "publicStaticRelease": "passed",
+    "publicStartupSeconds": 69.4,
+    "video": {
+      "durationSeconds": 48,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "audio": "stereo AAC, 48 kHz",
+      "fullDecode": "passed"
+    }
+  }
 }
