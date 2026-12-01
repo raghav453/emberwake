@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = {};
 for (let i = 2; i < process.argv.length; i++) if (process.argv[i].startsWith('--')) args[process.argv[i].slice(2)] = process.argv[i + 1];
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.woff': 'font/woff', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.png': 'image/png', '.txt': 'text/plain' };
-const BASE = '/tria-prima/';
+const BASE = '/emberwake/';
 // only what the release ships is served: the page, dist/, assets/, media/
 const SHIPPED = /^(index\.html|dist\/|assets\/|media\/)/;
 
@@ -69,6 +69,9 @@ try {
   const mx = at.x + at.width / 2,
     my = at.y + at.height / 2;
   await page.mouse.click(mx, my);
+  await page.getByRole('button', { name: 'Continue  →', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue  →', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter Veyr  →', exact: true }).click();
   await page.waitForTimeout(2500);
   await page.keyboard.press('Space'); // skip the arrival
   await page.waitForTimeout(3000);
@@ -100,7 +103,7 @@ try {
       )
   );
   check('the world is drawn', lum > 8, 'mean level ' + lum.toFixed(1));
-  check('objective on the HUD', (await page.getByText('Follow the road up to the chapel.', { exact: false }).count()) > 0);
+  check('new Archive objective on the HUD', (await page.getByText('Recover Eira’s memory lens from the pedestal beneath the broken rings.', { exact: false }).count()) > 0);
   const errors = logs.filter((l) => /^\[(error|pageerror)\]/.test(l));
   check('no errors in the console', errors.length === 0, errors.slice(0, 3).join(' | ').slice(0, 400));
 

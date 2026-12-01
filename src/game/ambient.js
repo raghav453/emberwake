@@ -1,5 +1,5 @@
 // The small life of the air: flakes of salt in the dead wood, ash and sparks over the Scar, motes
-// where the Gloom lies, mist on the Mere. And the crows, which leave when the living come near.
+// where the Hush lies, mist on the Mere. And the crows, which leave when the living come near.
 import * as THREE from 'three';
 import { P } from '../gfx/particles.js';
 import { shared } from '../gfx/shared.js';
@@ -175,7 +175,7 @@ export class Ambient {
         Pt.spawn(P.SHARD, cam.x + rr(-14, 14), cam.y + rr(-1, 8), cam.z + rr(-14, 14), wx + rr(-0.3, 0.3), rr(-0.7, -0.3), wz + rr(-0.3, 0.3), { life: rr(5, 8), size: rr(0.01, 0.022), color: [0.1, 0.095, 0.09], alpha: 0.8, drag: 0.1, vrot: rr(-2, 2), fade: 0.2 });
       }
     }
-    // where the Gloom lies the air itself is unwell
+    // where the Hush lies the air itself is unwell
     if (w.gloom > 0.08) {
       a.gloom += dt * 9 * w.gloom;
       while (a.gloom > 1) {

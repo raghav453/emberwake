@@ -5,7 +5,7 @@ import { createChart } from './chart.js';
 
 const cap = (str) => (str ? str[0].toUpperCase() + str.slice(1) : str);
 
-/** The word the Magistra would use for a heat band. */
+/** The word the Keeper would use for a heat band. */
 export function heatWord(band) {
   if (!band) return '';
   const c = (band[0] + band[1]) / 2;

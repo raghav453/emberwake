@@ -1,4 +1,4 @@
-// Shades: the hunger of the Gloom, wearing what it found. They drift where the Gloom lies, come
+// Shades: the hunger of the Hush, wearing what it found. They drift where the Hush lies, come
 // for the living, cannot bear a lit lantern, stand still in the cold and come apart in fire.
 import * as THREE from 'three';
 import { ghostMaterial } from './fx.js';

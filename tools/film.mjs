@@ -20,6 +20,7 @@ import { startServer } from './dev-server.mjs';
 import { launch } from './pw.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 const args = { _: [] };
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i];
@@ -37,7 +38,7 @@ const W = Number(args.w || 1920),
   DT = 1 / FPS;
 const name = path.basename(script).replace(/\.m?js$/, '');
 const outFile = path.resolve(args.out || path.join(root, 'shots', 'film', name + '.mp4'));
-const workDir = path.join(path.dirname(outFile), name);
+const workDir = path.resolve(args.work || path.join(root, 'shots', 'film', name));
 fs.mkdirSync(workDir, { recursive: true });
 const SHEET = args.sheet ? Number(args.sheet) : 0;
 const VIDEO = args.novideo !== '1';
@@ -264,7 +265,7 @@ class Film {
     if (fadeOut > 0 && this.seconds) vf.push(`fade=t=out:st=${(this.seconds - fadeOut).toFixed(3)}:d=${fadeOut}`);
     vf.push('format=yuv420p');
     const a = ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', JPEG ? 'mjpeg' : 'png', '-i', 'pipe:0', '-an', '-vf', vf.join(','), '-c:v', 'libx264', '-preset', 'slow', '-crf', String(args.crf || 16), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', this.videoFile];
-    this._ff = spawn('ffmpeg', a, { stdio: ['pipe', 'inherit', 'inherit'] });
+    this._ff = spawn(FFMPEG, a, { stdio: ['pipe', 'inherit', 'inherit'] });
     this._ffDone = new Promise((res, rej) => {
       this._ff.on('error', rej);
       this._ff.on('close', (code) => (code === 0 ? res() : rej(new Error('ffmpeg left with ' + code))));
@@ -305,7 +306,7 @@ class Film {
 
     // how loud it is, and the gain that brings it to where films on the web sit
     const want = Number(args.lufs ?? -16);
-    const m = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', this.soundFile, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' });
+    const m = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', this.soundFile, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' });
     const txt = m.stderr || '';
     const I = Number((/I:\s+(-?[\d.]+) LUFS/g.exec(txt.slice(txt.lastIndexOf('Summary'))) || [])[1]);
     const TP = Number((/Peak:\s+(-?[\d.]+) dBFS/g.exec(txt.slice(txt.lastIndexOf('Summary'))) || [])[1]);
@@ -321,7 +322,7 @@ class Film {
     const mux = ['-y', '-loglevel', 'error', '-i', this.videoFile, '-i', this.soundFile, '-c:v', 'copy'];
     if (af.length) mux.push('-af', af.join(','));
     mux.push('-c:a', 'aac', '-b:a', '256k', '-ar', '48000', '-shortest', '-movflags', '+faststart', outFile);
-    const r = spawnSync('ffmpeg', mux, { stdio: 'inherit' });
+    const r = spawnSync(FFMPEG, mux, { stdio: 'inherit' });
     if (r.status !== 0) throw new Error('the sound could not be joined to the picture');
     console.log(`film: ${outFile}  ${(fs.statSync(outFile).size / 1048576).toFixed(1)} MB`);
   }

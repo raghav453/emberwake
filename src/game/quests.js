@@ -3,6 +3,8 @@
 import { QUEST_ORDER, PRIME_HUNTS, PRIME_ITEMS, LANTERNS, REGIONS } from './data.js';
 import { count, hasAllPrimes } from './state.js';
 import { SCAR } from '../world/heightmap.js';
+import { MYSTERY, hasAllEvidence } from './mystery.js';
+import { campaignStage } from './campaign-data.js';
 
 // How long, in all, a line of advice may be on screen before it is taken as understood.
 const TIP_SECONDS = 16;
@@ -42,16 +44,22 @@ export class Quests {
 
   /** Walk the stages forward as far as the world allows. */
   check(silent) {
+    if (this.game.campaign) {
+      this.setStage(campaignStage(this.game.state), silent);
+      return;
+    }
     const g = this.game,
       st = g.state,
       q = st.quest,
       L = g.world.layout,
       p = g.player.pos;
     const from = q.stage;
-    for (let guard = 0; guard < 10; guard++) {
+    for (let guard = 0; guard < 16; guard++) {
       const s = q.stage;
       let next = null;
-      if (s === 'arrive') {
+      if (s === 'arrival') {
+        if (st.mystery.lens) next = 'arrive';
+      } else if (s === 'arrive') {
         if (st.known.lore.letter) next = 'letter';
         else if (L.door && Math.hypot(p.x - L.door.x, p.z - L.door.z) < 9) next = 'letter';
         else if (st.known.potions.ember || st.world.athanor > 0) next = 'letter';
@@ -65,7 +73,9 @@ export class Quests {
       } else if (s === 'kindle') {
         if (st.world.athanor >= 1) next = 'primes';
       } else if (s === 'primes') {
-        if (hasAllPrimes(st) || st.inv.stone) next = 'opus';
+        if (hasAllPrimes(st) || st.inv.stone) next = hasAllEvidence(st) ? 'opus' : 'truth';
+      } else if (s === 'truth') {
+        if (hasAllEvidence(st)) next = 'opus';
       } else if (s === 'opus') {
         if (st.inv.stone) next = 'stone';
       } else if (s === 'stone') {
@@ -96,6 +106,7 @@ export class Quests {
   // ------------------------------------------------------------------------------ where to go
   /** Places the errand points at, as { id, x, y, z, name }. */
   targets() {
+    if (this.game.campaign) return this.game.campaign.targets();
     const g = this.game,
       st = g.state,
       L = g.world.layout,
@@ -103,13 +114,22 @@ export class Quests {
     const s = st.quest.stage;
     const out = [];
     const cauldron = N.cauldron ? { id: 'cauldron', x: N.cauldron.x, y: N.cauldron.y, z: N.cauldron.z, name: 'The cauldron' } : null;
-    const athanor = N.athanor ? { id: 'athanor', x: N.athanor.x, y: N.athanor.y, z: N.athanor.z, name: 'The Athanor' } : null;
-    if (s === 'arrive') out.push({ id: 'door', x: L.door.x, y: L.door.y, z: L.door.z, name: 'The chapel' });
+    const athanor = N.athanor ? { id: 'athanor', x: N.athanor.x, y: N.athanor.y, z: N.athanor.z, name: 'The Beacon' } : null;
+    if (s === 'arrival') {
+      const a = N.archive?.anchor('lens');
+      if (a) out.push({ id: 'memory-lens', x: a.x, y: a.y, z: a.z, name: 'Eira’s memory lens' });
+    } else if (s === 'arrive') out.push({ id: 'door', x: L.door.x, y: L.door.y, z: L.door.z, name: 'The chapel' });
     else if (s === 'letter') {
       const w = N.workbench;
       out.push(w ? { id: 'letter', x: w.x, y: w.y, z: w.z, name: 'The letter' } : { id: 'door', x: L.door.x, y: L.door.y, z: L.door.z, name: 'The chapel' });
     } else if (s === 'gather') {
       if (L.pyre) out.push({ id: 'pyre', x: L.pyre.x, y: L.pyre.y, z: L.pyre.z, name: 'The scorched ground' });
+    } else if (s === 'truth') {
+      for (const echo of MYSTERY.evidence) {
+        if (st.known.lore[echo.id]) continue;
+        const page = g.ents.pages.find((p) => p.id === echo.id);
+        if (page) out.push({ id: 'echo:' + echo.id, x: page.pos.x, y: page.pos.y, z: page.pos.z, name: echo.name });
+      }
     } else if (s === 'brew' || s === 'opus') {
       if (cauldron) out.push(cauldron);
     } else if (s === 'kindle' || s === 'stone') {
@@ -121,6 +141,8 @@ export class Quests {
         if (!st.inv.primes[id] && w) out.push({ id: 'prime:' + id, x: w.x, y: w.y, z: w.z, name: PRIME_ITEMS[id].name, region: PRIME_HUNTS[id].region });
       }
     }
+    const echo = g.memory?.active && g.memory.target;
+    if (echo && !out.some(t => t.id === echo.id)) out.push(echo);
     return out;
   }
 
@@ -162,6 +184,7 @@ export class Quests {
   // ------------------------------------------------------------------------------ advice
   /** The first piece of advice that fits this moment, as [id, text], or null. */
   _advice() {
+    if (this.game.campaign) return ['campaign:' + this.game.state.quest.stage, this.game.campaign.hint()];
     const g = this.game,
       st = g.state,
       L = g.world.layout,
@@ -178,6 +201,8 @@ export class Quests {
     if (g.shades.closeness > 0.35 && !has('ember') && !has('rime')) return ['shade', 'A Shade. It cannot cross the light of a lit lantern. Run.'];
     if (g.shades.closeness > 0.2) return ['shade2', 'Fire unmakes a Shade. Cold holds it still.'];
 
+    if (st.quest.stage === 'arrival') return ['arrival', 'WASD to move. E recovers the lens from the pedestal ahead.'];
+    if (st.mystery.lens && !this._shown.echo && !g.memory?.active) return ['echo', 'R awakens the lens. Follow its pale fragments toward a missing memory.'];
     if (this._walked < 14 && st.quest.stage === 'arrive') return ['move', 'W A S D to walk. Shift to run. Space to jump.'];
     if (st.inv.selected && st.stats.thrown === 0 && has(st.inv.selected)) return ['throw', 'Hold the left mouse button to take aim. Let go to throw.'];
     if (st.known.lore.letter && !this._shown.book && st.quest.stage === 'gather') return ['book', 'Tab opens your book: the chart, the satchel, the pages you have read.'];
@@ -199,7 +224,7 @@ export class Quests {
       if (d > SCAR.lava - 2 && d < SCAR.lava + 14) return ['lava', 'The fire will not bear you. Rime crusts it; a spire of salt makes a step.'];
       if (E.cage && !F.cage && d < 14) return ['braziers', 'Three braziers stand cold around the cage. Light all three.'];
     }
-    if (region && st.world.gloom[region] > 0.5 && !this._shown.gloom) return ['gloom', 'The Gloom lies here. What walks in it comes for the living.'];
+    if (region && st.world.gloom[region] > 0.5 && !this._shown.gloom) return ['gloom', 'The Hush lies here. What walks in it comes for the living.'];
     if (st.player.levity <= 0 && st.inv.selected === 'levity' && has('levity') && !this._shown.levity) return ['levity', 'Levity: thrown, it lifts what is heavy. Drunk with F, it lifts you.'];
     return null;
   }

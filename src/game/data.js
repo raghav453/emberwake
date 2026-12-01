@@ -27,7 +27,7 @@ export const INGREDIENTS = {
     weight: 1.0,
     color: '#e8571c',
     glow: 0.7,
-    where: 'Scorched ground and old pyres in Hearthfall.',
+    where: 'Scorched ground and old pyres in Lanternfall.',
     desc: 'A flower of charred petals that never finished burning. It grows where something was set alight and no one stayed to watch.',
     regrow: 240,
   },
@@ -63,7 +63,7 @@ export const INGREDIENTS = {
     weight: 1.0,
     color: '#b8c7d6',
     glow: 0.3,
-    where: 'The black shallows of Quickmere.',
+    where: 'The black shallows of Glassmere.',
     desc: 'A funeral-pale lily holding a bead of living silver. The bead turns to follow you.',
     regrow: 240,
   },
@@ -75,7 +75,7 @@ export const INGREDIENTS = {
     weight: 0.8,
     color: '#8fd9a0',
     glow: 1.0,
-    where: 'Dead wood and salt-figures in the Saltwood. Brightest at night.',
+    where: 'Dead wood and salt-figures in the Ashen Wood. Brightest at night.',
     desc: 'A fungus that glows the colour of a held breath. It grows on what has stopped moving.',
     regrow: 300,
   },
@@ -87,7 +87,7 @@ export const INGREDIENTS = {
     weight: 1.0,
     color: '#d8c25a',
     glow: 0.5,
-    where: 'Wind-scoured ridges below the Brimstone Scar.',
+    where: 'Wind-scoured ridges below the Cinder Rift.',
     desc: 'It crackles before rain. The dead soldiers of the ridge were found with it growing through their mail.',
     regrow: 300,
   },
@@ -99,7 +99,7 @@ export const INGREDIENTS = {
     weight: 1.4,
     color: '#e6d3d2',
     glow: 0.25,
-    where: 'Crystal seams deep in the Saltwood.',
+    where: 'Crystal seams deep in the Ashen Wood.',
     desc: 'Rock salt, rose-white and perfectly square. Salt at its most unforgiving.',
     regrow: 420,
   },
@@ -111,7 +111,7 @@ export const INGREDIENTS = {
     weight: 1.4,
     color: '#cfd8e4',
     glow: 0.35,
-    where: 'Still pools on the islets of Quickmere.',
+    where: 'Still pools on the islets of Glassmere.',
     desc: 'Metal that refuses to hold a shape. Heavier than it looks. It remembers every face that leaned over it.',
     regrow: 420,
   },
@@ -123,7 +123,7 @@ export const INGREDIENTS = {
     weight: 1.4,
     color: '#e0b62e',
     glow: 0.45,
-    where: 'Around the vents of the Brimstone Scar.',
+    where: 'Around the vents of the Cinder Rift.',
     desc: 'Yellow crystal that burns with a blue flame and the smell of a struck match. The fire knows its name.',
     regrow: 420,
   },
@@ -333,132 +333,140 @@ export function heatFit(heat, band) {
 // ---------------------------------------------------------------------------------------------
 // Places.
 // ---------------------------------------------------------------------------------------------
-export const ISLE = 'Morne';
+export const ISLE = 'Veyr';
 
 export const REGIONS = {
-  shore: { id: 'shore', name: 'The Grey Landing', sub: 'Isle of Morne' },
-  vale: { id: 'vale', name: 'Hearthfall', sub: 'where the Athanor went cold' },
-  saltwood: { id: 'saltwood', name: 'The Saltwood', sub: 'nothing here rots' },
-  mere: { id: 'mere', name: 'Quickmere', sub: 'the mirror that does not rest' },
-  scar: { id: 'scar', name: 'Brimstone Scar', sub: 'the isle remembers its fire' },
-  heights: { id: 'heights', name: 'Greyhorn', sub: 'the cold shoulder of the isle' },
+  scriptorium: { id:'scriptorium', name:'The Drowned Scriptorium', sub:'what the water could not erase' },
+  beacon: { id:'beacon', name:'The Beacon Heart', sub:'the last night, remembered' },
+  archive: { id: 'archive', name: 'The Silent Archive', sub: 'where Eira kept the stars' },
+  shore: { id: 'shore', name: 'The Grey Landing', sub: 'Isle of Veyr' },
+  vale: { id: 'vale', name: 'Lanternfall', sub: 'where the Beacon went cold' },
+  saltwood: { id: 'saltwood', name: 'The Ashen Wood', sub: 'nothing here rots' },
+  mere: { id: 'mere', name: 'Glassmere', sub: 'the mirror that does not rest' },
+  scar: { id: 'scar', name: 'Cinder Rift', sub: 'the isle remembers its fire' },
+  heights: { id: 'heights', name: 'Watcher’s Crown', sub: 'the cold shoulder of the isle' },
 };
 
 // Lanterns of the dead: stone towers that hold a flame. Lit with Ember, they become resting places
 // (respawn points) and can be travelled between.
 export const LANTERNS = {
-  chapel: { id: 'chapel', name: 'The Chapel of the Athanor', region: 'vale' },
-  saltwood: { id: 'saltwood', name: 'Saltwood Gate', region: 'saltwood' },
-  mere: { id: 'mere', name: 'Quickmere Shore', region: 'mere' },
+  chapel: { id: 'chapel', name: 'The Chapel of the Beacon', region: 'vale' },
+  saltwood: { id: 'saltwood', name: 'Ashen Wood Gate', region: 'saltwood' },
+  mere: { id: 'mere', name: 'Glassmere Shore', region: 'mere' },
   scar: { id: 'scar', name: 'Scar Mouth', region: 'scar' },
 };
 
 // ---------------------------------------------------------------------------------------------
-// Lore: the notes of Magistra Odile Varn. `reveals` inks a potion's region onto the chart.
+// Lore: the notes of Keeper Odile Varn. `reveals` inks a potion's region onto the chart.
 // ---------------------------------------------------------------------------------------------
 export const LORE = {
-  letter: {
-    id: 'letter',
-    title: 'A letter, left under the pestle',
-    body: [
-      'Apprentice,',
-      'If you are reading this, the Athanor is cold and I am not coming back. Do not look for me.',
-      'The isle was made of three Primes, as all things are. Sulfur, the soul that burns. Mercury, the spirit that flows. Salt, the body that holds. While the fire burned they kept their order. Now the Gloom has come up out of the ground, and what it touches forgets what it was.',
-      'Each Prime still lies in its pure form where the Gloom is thickest. Bring the three to the cauldron. The Work will show you the rest.',
-      'Begin with flame. It is the only thing the dark still fears.',
+  "letter": {
+    "id": "letter",
+    "title": "Echo I · The summons",
+    "body": [
+      "Rowan,",
+      "I told the mainland I was dead. It was the only way to stop them asking me to light the beacon again.",
+      "My lens is beneath the Archive crown. Look through it. The remembered sky will return: a Crescent, a tide at its height, an Ember that refused to die.",
+      "Restore the crown. Then follow my memory to the drowned ledger and the Beacon Heart. Do not relight what you do not understand."
     ],
-    sign: 'O. V.',
-    reveals: 'ember',
+    "sign": "Eira Vale",
+    "reveals": "ember"
   },
-  flame: {
-    id: 'flame',
-    title: 'Of flame',
-    body: [
-      'Pure Sulfur wants a roaring fire. Three Cinderblooms, the bellows, a steady hand on the ladle.',
-      'Watch the chart, not the pot. When the mark sits in the corner and the fire is high, stir until it binds.',
+  "flame": {
+    "id": "flame",
+    "title": "The keeper’s first lesson · Flame",
+    "body": [
+      "Three Cinderblooms. A roaring fire. A steady circle with the ladle. The chart will show when the mixture can bind.",
+      "Bottle Ember. Cast it into the mouth of the beacon furnace. That small flame will wake the workshop, and the old roads will open.",
+      "Flame also burns the briar and breaks the shapes that walk in the Hush. Take more than you think you need."
     ],
-    reveals: 'ember',
+    "reveals": "ember"
   },
-  green: {
-    id: 'green',
-    title: 'Of green things',
-    body: [
-      'Soul bound to Body is Life, of a kind. Cinderbloom and Saltwort in equal parts, over a middling fire.',
-      'Cast it on a sleeping seed. What grows is briar, and it does not care what it climbs.',
+  "green": {
+    "id": "green",
+    "title": "What grows in the ash",
+    "body": [
+      "Cinderbloom and Saltwort in equal parts. A middling fire. Life is a bargain between a body and the will to keep it.",
+      "Cast Verdance onto a sleeping seed. The briar will make a ladder for you. The Ashen Wood still has places the Hush cannot reach."
     ],
-    reveals: 'verdance',
+    "reveals": "verdance"
   },
-  stillness: {
-    id: 'stillness',
-    title: 'Of stillness',
-    body: [
-      'Spirit held by Body is Stillness. Mirrorlily and Saltwort over dying embers. Let the fire sink low before you stir.',
-      'The Mere will bear your weight for a while. It has borne heavier.',
+  "stillness": {
+    "id": "stillness",
+    "title": "The crossing at Glassmere",
+    "body": [
+      "Mirrorlily and Saltwort. Let the fire fall to embers before you stir. Mercury held by Salt becomes Rime.",
+      "Cast it across the water. The ice will carry you toward the far islet, but it will not stay. A reflection can hold a footstep only so long."
     ],
-    reveals: 'rime',
+    "reveals": "rime"
   },
-  rising: {
-    id: 'rising',
-    title: 'Of rising',
-    body: [
-      'Pure Spirit obeys no weight. Mirrorlily alone, over a gentle heat.',
-      'Thrown, it unburdens stone. Drunk, it unburdens you. The ground is patient either way.',
+  "rising": {
+    "id": "rising",
+    "title": "A lighter burden",
+    "body": [
+      "Mirrorlily alone over a gentle fire. Pure Mercury makes Levity.",
+      "A thrown phial will lift a heavy object. A swallowed one will lengthen a leap. The high ridge is not as far above you as it looks."
     ],
-    reveals: 'levity',
+    "reveals": "levity"
   },
-  thunder: {
-    id: 'thunder',
-    title: 'Of thunder',
-    body: [
-      'Soul loosed by Spirit is Thunder. Cinderbloom and Mirrorlily over a hot fire, though not the hottest.',
-      'Cracked stone cannot bear it. Stand well back.',
+  "thunder": {
+    "id": "thunder",
+    "title": "The road beneath the rockfall",
+    "body": [
+      "Cinderbloom and Mirrorlily. Hot fire, short of roaring. Soul and Spirit disagree violently.",
+      "Fulminate opens cracked stone. Use it on the sealed road into the Cinder Rift. Step back before the glass breaks."
     ],
-    reveals: 'fulminate',
+    "reveals": "fulminate"
   },
-  standing: {
-    id: 'standing',
-    title: 'Of standing stones',
-    body: [
-      'Pure Body remembers its shape. Halite over a strong fire. Where it falls, a pillar rises.',
-      'The Saltwood is full of pillars. Not all of them were made on purpose.',
+  "standing": {
+    "id": "standing",
+    "title": "The body remembers",
+    "body": [
+      "Halite alone over a strong fire. Saltspire grows a pillar where the phial lands.",
+      "It will lift you above broken ground. In the Ashen Wood, the statues were people before they were warnings. Remember that when you take the pure Salt."
     ],
-    reveals: 'saltspire',
+    "reveals": "saltspire"
   },
-  mending: {
-    id: 'mending',
-    title: 'Of mending',
-    body: [
-      'All three in balance make the water of life. A steady, middling fire.',
-      'It closes wounds. It does not bring anything back.',
+  "mending": {
+    "id": "mending",
+    "title": "What can be repaired",
+    "body": [
+      "Bring the three Primes into balance. A steady, middling fire will make Aqua Vitae.",
+      "Drink it to close a wound. It cannot close the space where a name used to be. That requires something less obedient than alchemy."
     ],
-    reveals: 'vitae',
+    "reveals": "vitae"
   },
-  gloom: {
-    id: 'gloom',
-    title: 'Of the Gloom',
-    body: [
-      'The Gloom is not a creature and it is not a curse. It is what remains when a place forgets its Primes.',
-      'The Shades are only its hunger, wearing what it found. Flame unmakes them. Cold holds them still. Do not let them hold you.',
+  "gloom": {
+    "id": "gloom",
+    "title": "Echo II · The stolen names",
+    "body": [
+      "The Archive keeps a thousand places where a name should be.",
+      "The Hush is no accident. The beacon took memories from its people and used their silence to hold the sea still.",
+      "I gave the crown a choice: the names of those who lived here, or the shelter that might let them return. I could never decide which absence was worse."
     ],
+    "sign": "Eira Vale"
   },
-  work: {
-    id: 'work',
-    title: 'Of the Great Work',
-    body: [
-      'Black, white, gold, red. The Work is one fire, climbing.',
-      'Begin with the embers almost out, and end with the bellows roaring. Each colour will tell you when it is finished with you.',
-      'Do not stop stirring.',
+  "work": {
+    "id": "work",
+    "title": "Echo III · The binding",
+    "body": [
+      "I saved the harbour. I also took the grief of everyone who survived it.",
+      "Three spans carried the keepers across this water. With Ember, their memory can become stone again. The reservoir will always give you more.",
+      "Read the ledger beyond the crossing. Open my confession, or keep my vow of repair. The order you choose will be the order the beacon hears."
     ],
+    "sign": "Eira Vale"
   },
-  last: {
-    id: 'last',
-    title: 'The last page',
-    body: [
-      'I had the three, once. I was afraid of the fourth colour, and I let the fire die while I was afraid. That is all the Gloom is.',
-      'You are not me. That was the point of you.',
+  "last": {
+    "id": "last",
+    "title": "Echo IV · The final night",
+    "body": [
+      "The beacon’s last night was a sequence of three memories: a Name, a Light, a Promise.",
+      "If my confession is open, begin with Name. Then Light. Then Promise. If you keep my vow, begin with Promise. Then Name. Then Light.",
+      "The Stone is not the reward for forgetting. It is what remains when someone knows enough to choose.",
+      "Keep the memories in an amber light, or release them into a new dawn. I leave that decision to you."
     ],
-    sign: 'O. V.',
-  },
+    "sign": "Eira Vale"
+  }
 };
 export const LORE_ORDER = ['letter', 'flame', 'mending', 'green', 'gloom', 'stillness', 'rising', 'thunder', 'standing', 'work', 'last'];
 
@@ -466,23 +474,73 @@ export const LORE_ORDER = ['letter', 'flame', 'mending', 'green', 'gloom', 'stil
 // The main quest. `stage` advances in order until 'primes', where the three hunts run in parallel.
 // ---------------------------------------------------------------------------------------------
 export const QUEST = {
-  arrive: { id: 'arrive', title: 'The cold Athanor', text: 'Follow the road up to the chapel.' },
-  letter: { id: 'letter', title: 'The cold Athanor', text: 'Read the letter on the workbench.' },
-  gather: { id: 'gather', title: 'Begin with flame', text: 'Gather three Cinderblooms from the scorched ground below the chapel.' },
-  brew: { id: 'brew', title: 'Begin with flame', text: 'Brew Ember at the cauldron.' },
-  kindle: { id: 'kindle', title: 'Begin with flame', text: 'Throw an Ember into the mouth of the Athanor.' },
-  primes: { id: 'primes', title: 'The three Primes', text: 'Recover the pure Primes from under the Gloom.' },
-  opus: { id: 'opus', title: 'The Great Work', text: 'Unite the three Primes in the cauldron.' },
-  stone: { id: 'stone', title: 'The Great Work', text: 'Set the Stone in the heart of the Athanor.' },
-  done: { id: 'done', title: 'The Athanor burns', text: 'Morne is yours to walk.' },
+  "arrival": { "id": "arrival", "title": "The Silent Archive", "text": "Recover Eira’s memory lens from the pedestal beneath the broken rings." },
+  "arrive": {
+    "id": "arrive",
+    "title": "The keeper is missing",
+    "text": "Follow the old road to the beacon chapel."
+  },
+  "letter": {
+    "id": "letter",
+    "title": "Echo I · The summons",
+    "text": "Read Eira’s letter on the workbench."
+  },
+  "gather": {
+    "id": "gather",
+    "title": "Wake the workshop",
+    "text": "Gather three Cinderblooms from the scorched ground below the chapel."
+  },
+  "brew": {
+    "id": "brew",
+    "title": "Wake the workshop",
+    "text": "Brew Ember at the cauldron."
+  },
+  "kindle": {
+    "id": "kindle",
+    "title": "A little light",
+    "text": "Throw Ember into the mouth of the beacon furnace."
+  },
+  "primes": {
+    "id": "primes",
+    "title": "What the light holds",
+    "text": "Recover the three pure Primes. Follow Eira’s echoes through the ruins."
+  },
+  "truth": {
+    "id": "truth",
+    "title": "The keeper’s confession",
+    "text": "Find the missing echoes. Your journal and compass will lead you to them."
+  },
+  "opus": {
+    "id": "opus",
+    "title": "A voice in the Stone",
+    "text": "Unite the three Primes in the cauldron. Bring the fire through black, white, gold and red."
+  },
+  "stone": {
+    "id": "stone",
+    "title": "The choice is yours",
+    "text": "Bring the Stone to the beacon. Decide what its light should keep."
+  },
+  "done": {
+    "id": "done",
+    "title": "Veyr remembers",
+    "text": "Your choice is written. The island is yours to explore."
+  }
 };
-export const QUEST_ORDER = ['arrive', 'letter', 'gather', 'brew', 'kindle', 'primes', 'opus', 'stone', 'done'];
+Object.assign(QUEST, {
+  archive: { id:'archive', title:'I · The remembered sky', text:'Use R beneath the rings. Set Moon, Tide and Flame, then bind the Archive crown.' },
+  archiveChoice: { id:'archiveChoice', title:'A memory worth keeping', text:'Choose what returns at the central Archive console.' },
+  crossing: { id:'crossing', title:'II · The lost crossing', text:'Find the Drowned Scriptorium. R reveals its missing bridge. E binds each span with Ember.' },
+  ledger: { id:'ledger', title:'The keeper’s ledger', text:'Cross the restored bridge. Read the ledger and decide how Eira will be remembered.' },
+  beacon: { id:'beacon', title:'III · The final night', text:'Reach the Beacon Heart. R reveals its memory. Enter the three seals in the order written in your case file.' },
+});
+export const QUEST_ORDER = ['arrival', 'archive', 'archiveChoice', 'crossing', 'ledger', 'beacon', 'stone', 'done'];
 
 export const PRIME_HUNTS = {
-  salt: { id: 'salt', region: 'saltwood', text: 'Prime Salt lies in the Elder Hollow, deep in the Saltwood.' },
-  mercury: { id: 'mercury', region: 'mere', text: 'Prime Mercury rests on the far islet of Quickmere.' },
-  sulfur: { id: 'sulfur', region: 'scar', text: 'Prime Sulfur burns at the heart of the Brimstone Scar.' },
+  salt: { id: 'salt', region: 'saltwood', text: 'Prime Salt lies in the Elder Hollow, deep in the Ashen Wood.' },
+  mercury: { id: 'mercury', region: 'mere', text: 'Prime Mercury rests on the far islet of Glassmere.' },
+  sulfur: { id: 'sulfur', region: 'scar', text: 'Prime Sulfur burns at the heart of the Cinder Rift.' },
 };
 
-export const GAME_TITLE = 'Tria Prima';
-export const GAME_VERSION = '1.1.1';
+export const GAME_TITLE = 'Emberwake';
+export const GAME_SUBTITLE = 'Echoes of Veyr';
+export const GAME_VERSION = '1.0 · The remembered isle';

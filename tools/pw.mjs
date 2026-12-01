@@ -22,8 +22,7 @@ const PW_CORE = process.env.PLAYWRIGHT_CORE || localConfig().playwrightCore || n
 function findChromium() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
   const base = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData/Local'), 'ms-playwright');
-  const dirs = fs
-    .readdirSync(base)
+  const dirs = (fs.existsSync(base) ? fs.readdirSync(base) : [])
     .filter((d) => /^chromium-\d+$/.test(d))
     .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
   for (const d of dirs) {
@@ -32,7 +31,11 @@ function findChromium() {
       if (fs.existsSync(exe)) return exe;
     }
   }
-  throw new Error('No Playwright Chromium build found in ' + base);
+  for (const exe of [
+    path.join(process.env.ProgramFiles || 'C:/Program Files', 'Google/Chrome/Application/chrome.exe'),
+    path.join(process.env['ProgramFiles(x86)'] || 'C:/Program Files (x86)', 'Microsoft/Edge/Application/msedge.exe'),
+  ]) if (fs.existsSync(exe)) return exe;
+  throw new Error('No Playwright Chromium or installed Chrome/Edge was found. Set CHROMIUM_PATH.');
 }
 
 export async function launch({ width = 1600, height = 900, headless = true, args = [] } = {}) {

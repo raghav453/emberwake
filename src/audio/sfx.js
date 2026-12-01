@@ -15,6 +15,10 @@ function def(name, meta, fn) {
   SFX[name] = { wet: 0.2, ref: 3, range: 60, bus: 'sfx', prio: 1, gap: 0.03, ...meta, k: SFX_K[name] ?? 1, fn };
 }
 const P = (S, o, j = 0.05) => (o.pitch || 1) * S.jit(1, j);
+// Emberwake reconstruction sounds share the score's descending second / returning fourth.
+def('memory_turn', {wet:.35,gap:.06}, (S,out,t,o) => { clack(S,out,t,280*(o.pitch||1),.075,.12); clink(S,out,t+.035,1100,.035,.22); return .4; });
+def('echo_reveal', {wet:.65,gap:.3}, (S,out,t,o) => { [659,587,880].forEach((f,i)=>S.tn(out,t+i*.2,{f,d:1.2,a:.04,g:.04}));return 1.7; });
+def('memory_bind', {wet:.5,gap:.15}, (S,out,t,o) => { [330,440,659,880].forEach((f,i)=>S.modal(out,t+i*.12,{parts:[[f,.07,1.4],[f*2.01,.025,.6]],a:.003}));S.nz(out,t,{k:'pink',d:.65,a:.08,f:1600,g:.035});return 2; });
 
 // --- shared gestures ---------------------------------------------------------------------------
 /** A shard of glass, two bottles touching. */

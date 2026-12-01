@@ -110,5 +110,5 @@ export function startServer(port = 0) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { url } = await startServer(Number(process.argv[2] || 8930));
-  console.log(`tria-prima dev server: ${url}/`);
+  console.log(`Emberwake preview: ${url}/`);
 }

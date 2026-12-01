@@ -20,6 +20,7 @@
 // A line shorter than the progression repeats under it. `from` is the intensity at which a player
 // comes in; `near` keeps a player out of the hall (bass and drums turn to mud in it).
 import { midi } from './dsp.js';
+import { EMBERWAKE_PIECES } from './emberwake-score.js';
 
 export const MODES = {
   major: [0, 2, 4, 5, 7, 9, 11],
@@ -759,4 +760,4 @@ const ending = (() => {
   };
 })();
 
-export const PIECES = { title, vale, saltwood, mere, scar, heights, night, gloom, brew, opus, ending };
+export const PIECES = { title, vale, saltwood, mere, scar, heights, night, gloom, brew, opus, ending, ...EMBERWAKE_PIECES };

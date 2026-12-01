@@ -26,7 +26,7 @@ export function createHud(game, icons, onRegion) {
     primeEls[id] = h('span', { class: 'tp-obj-prime' }, signGlyph(id));
     objPrimes.append(primeEls[id]);
   }
-  const obj = h('div', { class: 'tp-obj' }, objTitle, objText, objPrimes);
+  const obj = h('div', { class: 'tp-obj' }, h('div', { class: 'ew-objective-kicker', text: 'CURRENT LEAD' }), objTitle, objText, objPrimes);
 
   // ---- compass --------------------------------------------------------------------------------
   const cvs = h('canvas');

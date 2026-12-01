@@ -6,7 +6,7 @@
 // What the UI and the other systems read from here is docs/DESIGN.md section 5.
 import * as THREE from 'three';
 import * as data from './data.js';
-import { createState, createBrew, SAVE_VERSION, count, add } from './state.js';
+import { createState, createBrew, SAVE_VERSION, count, add, upgradeLegacyArrival } from './state.js';
 import { bus } from '../core/events.js';
 import { clamp, damp, lerp, smoothstep, easeInOutCubic } from '../core/math.js';
 import { Engine } from '../gfx/engine.js';
@@ -27,20 +27,24 @@ import { Quests } from './quests.js';
 import { Ambient } from './ambient.js';
 import { createAudio } from '../audio/index.js';
 import { createUI } from '../ui/index.js';
+import { canConclude, chooseConclusion } from './mystery.js';
+import { MemorySense } from './memory-sense.js';
+import { Campaign } from './campaign.js';
 
-const SAVE_KEY = 'tria-prima.save.v1';
-const SETTINGS_KEY = 'tria-prima.settings.v1';
-const DEFAULTS = { quality: 'high', renderScale: 1, fov: 72, sensitivity: 1, invertY: false, master: 0.8, music: 0.7, sfx: 0.9, shake: true, grain: true, hints: true, autoQuality: true };
+const SAVE_KEY = 'emberwake.save.v1';
+const SETTINGS_KEY = 'emberwake.settings.v1';
+const DEFAULTS = { quality: 'high', renderScale: 1, fov: 72, sensitivity: 1, invertY: false, master: 0.8, music: 0.7, sfx: 0.9, shake: true, grain: true, hints: true, autoQuality: false };
 const QUALITY_ORDER = ['low', 'medium', 'high', 'ultra'];
 
 const HOUR_SECONDS = 110; // one hour of the isle's day, in seconds of play
-const START_HOUR = 16.2;
-const TITLE_HOUR = 19.35;
+const START_HOUR = 17.85;
+const TITLE_HOUR = 18.75;
 
 // The air of each place: what the sky drifts toward while the apprentice stands there, and what
-// the Gloom does to it while it still lies on the land.
+// the Hush does to it while it still lies on the land.
 const CLEAR = [1, 1, 1];
 const WEATHER = {
+  archive: { overcast: .4, fog: .26, wind: .3, tint: [.92, 1.02, 1.05], dim: 1 },
   shore: { overcast: 0.7, fog: 0.38, wind: 0.5, tint: CLEAR, dim: 1 },
   vale: { overcast: 0.62, fog: 0.32, wind: 0.35, tint: CLEAR, dim: 1 },
   heights: { overcast: 0.55, fog: 0.22, wind: 0.7, tint: CLEAR, dim: 1 },
@@ -200,6 +204,10 @@ export class Game {
     this.ambient = new Ambient(this);
     await tick(0.95, 'Lighting the lamps');
     this.ents.build();
+    this.memory = new MemorySense(this);
+    this.memory.build();
+    this.campaign = new Campaign(this);
+    this.campaign.build();
     this.shades.build();
     this.brewing.build();
     this.ambient.build();
@@ -219,6 +227,7 @@ export class Game {
     }
     this._applyGrade();
     this.ents.reset();
+    this.memory.reset();
     this.quests.reset();
     this.ready = true;
     this._toTitle(true);
@@ -282,7 +291,7 @@ export class Game {
     p.hp = Math.min(p.hpMax, p.hp + amount);
     if (p.hp > was + 0.01) this.bus.emit('heal', { amount: p.hp - was, hp: p.hp });
   }
-  /** The Gloom over a region goes back into the ground. */
+  /** The Hush over a region goes back into the ground. */
   liftGloom(region) {
     const g = this.state.world.gloom;
     if (!(g[region] > 0)) return;
@@ -316,8 +325,31 @@ export class Game {
     const g = this;
     return {
       hasSave: () => !!g._readSave(),
-      newGame: () => g._start(null),
+      newGame() {
+        if (!g.ready || g._cut || g.state.mode !== 'title') return;
+        g.audio.unlock();
+        g.setMode('story');
+      },
+      startJourney() {
+        if (g.state.mode === 'story') g._start(null);
+      },
+      cancelPrologue() {
+        if (g.state.mode === 'story') g.setMode('title');
+      },
+      chooseEnding(id) {
+        if (g.state.mode !== 'choice' || g._cut || !chooseConclusion(g.state, id)) return;
+        g.save(true);
+        g._beginEnding();
+      },
+      cancelEnding() {
+        if (g.state.mode !== 'choice') return;
+        g.setMode('play');
+        g.input.requestLock();
+      },
       continueGame: () => g._start(g._readSave()),
+      chooseMemory: id => g.campaign.choose(id),
+      cancelMemory: () => g.campaign.cancelDecision(),
+      recall: id => g.campaign.recall(id),
       pause() {
         if (g.state.mode !== 'play') return;
         g.setMode('pause');
@@ -453,6 +485,10 @@ export class Game {
   _load(save) {
     const fresh = createState();
     if (save) merge(fresh, save.state);
+    if (save) upgradeLegacyArrival(fresh, save.state, this.world.layout.start);
+    if (save && !save.state.campaign && fresh.world.athanor >= 2) {
+      Object.assign(fresh.campaign, { archiveSolved:true, archiveChoice:'names', bridge:[true,true,true], ledgerRead:true, libraryChoice:'truth', beaconSolved:true });
+    }
     const st = this.state;
     for (const k in st) delete st[k];
     Object.assign(st, fresh);
@@ -467,7 +503,7 @@ export class Game {
     this._hurt.flash = 0;
     this._hurt.since = 99;
     this._dead = 0;
-    this._cleared = st.world.athanor >= 2 ? 1 : 0;
+    this._cleared = st.world.athanor >= 2 ? (st.mystery.ending === 'keep' ? .38 : 1) : 0;
     this._regionSaid = {};
     this.region = null;
     const w = this.world;
@@ -475,7 +511,9 @@ export class Game {
     for (const s of w.spots.scorch) w.fx.stamp(s[0], s[1], s[2], 0, s[3]);
     this.ents.reset();
     this.shades.reset();
+    this.memory.reset();
     this.potions.reset();
+    this.campaign.reset();
     this.brewing.reset();
     this.quests.load(save ? save.tips : null);
     this.quests.reset();
@@ -540,12 +578,13 @@ export class Game {
   }
 
   _respawnPoint() {
+    if (this.campaign) return this.campaign.point();
     const st = this.state,
       L = this.world.layout;
     const id = st.world.respawn;
     const l = id && this.ents.lanterns.find((q) => q.id === id && q.lit);
     if (l) return { x: l.base.x, y: l.base.y + 0.05, z: l.base.z, heading: Math.atan2(l.flame.x - l.base.x, -(l.flame.z - l.base.z)) };
-    if (st.quest.stage !== 'arrive' && st.quest.stage !== 'letter') return { x: L.spawn.x, y: L.spawn.y + 0.05, z: L.spawn.z, heading: 0 };
+    if (!['arrival', 'arrive', 'letter'].includes(st.quest.stage)) return { x: L.spawn.x, y: L.spawn.y + 0.05, z: L.spawn.z, heading: 0 };
     return { x: L.start.x, y: L.start.y, z: L.start.z, heading: L.start.heading || 0 };
   }
 
@@ -556,7 +595,7 @@ export class Game {
     if (st.mode !== 'book' && st.mode !== 'play') return;
     if (this.shades.closeness > 0.25) {
       if (st.mode === 'book') this.actions.closeBook();
-      this.say('Not while the Gloom has hold of you.');
+      this.say('Not while the Hush has hold of you.');
       return;
     }
     if (this.ents.held) this.ents.drop(false);
@@ -610,15 +649,26 @@ export class Game {
   _beginEnding() {
     const st = this.state;
     if (this._cut || st.world.athanor >= 2 || !st.inv.stone) return;
+    if (!canConclude(st)) {
+      this.say('Four echoes must be found before you decide what the light should keep.');
+      return;
+    }
+    if (st.mode !== 'choice') {
+      st.mystery.ending = null;
+      this.setMode('choice');
+      this.input.releaseLock();
+      return;
+    }
+    if (!st.mystery.ending) return;
     const N = this.world.named,
       L = this.world.layout,
       cam = this.engine.camera;
     if (this.ents.held) this.ents.drop(false);
     st.world.athanor = 2;
     this.ents.setAthanor(2);
-    const a = N.athanor;
-    const mouth = a ? a.anchor('mouth') || new THREE.Vector3(a.x, a.y + 1.2, a.z) : new THREE.Vector3(L.chapel.x, L.chapel.y + 1.2, L.chapel.z);
-    const door = new THREE.Vector3(L.door.x, L.door.y, L.door.z);
+    const a = N.memoryBeacon;
+    const mouth = a.anchor('heart');
+    const door = new THREE.Vector3(L.beacon.x, L.beacon.y, L.beacon.z + 8);
     const out = door.clone().sub(mouth).setY(0).normalize();
     const p0 = cam.position.clone();
     const p1 = mouth.clone().addScaledVector(out, 9).setY(mouth.y + 1.4);
@@ -634,7 +684,9 @@ export class Game {
     this.shake(0.8);
     this.bus.emit('ending', { phase: 'cut' });
     this.quests.check(true);
-    for (const r in st.world.gloom) this.liftGloom(r);
+    this.campaign.applyWorld();
+    if (st.mystery.ending === 'release') for (const r in st.world.gloom) this.liftGloom(r);
+    else for (const r in st.world.gloom) st.world.gloom[r] = .55;
   }
   _endEnding() {
     const c = this._cut;
@@ -644,7 +696,8 @@ export class Game {
       const L = this.world.layout;
       this.bus.emit('ending', { phase: null });
       this.engine.setFov(this.settings.fov);
-      this.player.teleport(L.spawn.x, L.spawn.y + 0.05, L.spawn.z, Math.PI, 0);
+      const p = this.campaign.point('beacon');
+      this.player.teleport(p.x, p.y, p.z, 0, 0);
       this.state.quest.stage = 'done';
       this._beginPlay();
       this.bus.emit('quest', { stage: 'done' });
@@ -689,15 +742,15 @@ export class Game {
         }
         return;
       }
-      // the boat comes in: a low glide over the water to the end of the dock
-      const T = 9.5;
+      // A new arrival: descend between the archive's astronomical rings.
+      const T = 6.5;
       const k = easeInOutCubic(clamp(c.t / T, 0, 1));
       const eye = this.player.pos.y + this.player.eye;
-      const far = 78;
-      _v.set(L.start.x + 5.5 * (1 - k), lerp(2.4, eye, k), L.start.z + far * (1 - k));
+      const far = 10;
+      _v.set(L.start.x + 6 * (1 - k), lerp(L.archive.y + 6.2, eye, k), L.start.z + far * (1 - k));
       cam.position.copy(_v);
-      const ch = L.chapel;
-      _v2.set(lerp(ch.x, L.start.x, k * k), lerp(ch.y + 16, eye, k * k), lerp(ch.z, L.start.z - 60, k * k));
+      const ch = L.archive;
+      _v2.set(ch.x, lerp(ch.y + 5, eye, k * k), ch.z);
       cam.lookAt(_v2);
       cam.rotation.z += Math.sin(c.t * 0.9) * 0.012 * (1 - k);
       const skip = c.t > 1.2 && (input.hit('Space') || input.hit('Enter') || input.hit('Escape') || input.hit('Mouse0') || input.hit('KeyE'));
@@ -748,11 +801,11 @@ export class Game {
     }
     // the night runs out: the hour is wound on to first light
     const wind = smoothstep(2, CUT + 6, c.t);
-    let span = 6.4 - c.hour0;
+    let span = (st.mystery.ending === 'release' ? 6.4 : 19.15) - c.hour0;
     if (span < 0) span += 24;
     if (span < 3) span += 24;
     st.time.hour = (c.hour0 + span * wind) % 24;
-    this._cleared = damp(this._cleared, 1, 0.25, dt);
+    this._cleared = damp(this._cleared, st.mystery.ending === 'keep' ? .38 : 1, 0.25, dt);
 
     if (c.phase === 'cut') {
       const k = clamp(c.t / CUT, 0, 1);
@@ -796,16 +849,16 @@ export class Game {
     this._titleT += dt;
     const cam = this.engine.camera,
       L = this.world.layout,
-      c = L.chapel,
+      c = L.archive,
       T = this.world.T;
-    const a = 2.45 + this._titleT * 0.021;
-    const r = 86;
+    const a = .35 + Math.sin(this._titleT * .045) * .16;
+    const r = 21;
     const x = c.x + Math.sin(a) * r,
       z = c.z + Math.cos(a) * r;
-    const want = Math.max(c.y + 19, T.heightAt(x, z) + 7);
+    const want = Math.max(c.y + 5.5, T.heightAt(x, z) + 3);
     this._titleY = this._titleY == null ? want : damp(this._titleY, want, 1.2, dt);
     cam.position.set(x, this._titleY, z);
-    cam.lookAt(c.x, c.y + 10, c.z);
+    cam.lookAt(c.x, c.y + 3.4, c.z);
   }
 
   _photoCam(dt) {
@@ -865,7 +918,7 @@ export class Game {
     e.resize();
     if (e.w !== w0 || e.h !== h0) this._hold = 3;
 
-    const frozen = mode === 'pause' || mode === 'book' || mode === 'photo' || !!this.reading;
+    const frozen = mode === 'pause' || mode === 'book' || mode === 'photo' || mode === 'story' || mode === 'choice' || mode === 'decision' || !!this.reading;
     const sim = frozen ? 0 : dt;
     const control = mode === 'play' && !this.reading && !this._busy && !this._cut;
 
@@ -883,16 +936,21 @@ export class Game {
     if (sim > 0) {
       this._clock(sim, mode);
       // --- the body
-      if (mode !== 'title') this.player.update(sim, input, { control, carrying: !!this.ents.held });
+      if (mode !== 'title' && mode !== 'story') this.player.update(sim, input, { control, carrying: !!this.ents.held });
       // --- hands
-      if (control) this._interact();
-      else this.hud.focus = null;
+      if (control) {
+        this._interact();
+        if (input.hit('KeyR')) this.memory.toggle();
+        if (input.hit('KeyG')) this.campaign.recall();
+      } else this.hud.focus = null;
       // --- the world
       this.physics.step(sim);
       this.ents.update(sim);
       this.potions.update(sim, input, control);
       this.shades.update(sim);
       this.brewing.update(sim, input);
+      this.memory.update(sim);
+      this.campaign.update(sim);
       this.quests.update(sim);
       this.ambient.update(sim);
       // --- the eye
@@ -904,7 +962,7 @@ export class Game {
         cam.rotation.z += k * 0.42;
         cam.rotation.x -= k * 0.25;
       }
-      if (mode === 'title') this._title(sim);
+      if (mode === 'title' || mode === 'story') this._title(sim);
       else if (this._cut) this._cutscene(sim);
       cam.updateMatrixWorld();
       this.fx.update(sim);
@@ -992,7 +1050,7 @@ export class Game {
       if (this._saveT > 60 && mode === 'play' && !this._busy && this.shades.closeness < 0.1 && this.player.onGround) this.save();
     }
     if (mode !== 'title') this.engine.hour = st.time.hour;
-    // the Gloom going out
+    // the Hush going out
     for (let i = this._lifts.length - 1; i >= 0; i--) {
       const l = this._lifts[i];
       l.t += dt;
@@ -1048,7 +1106,8 @@ export class Game {
     this._regionT -= dt;
     if (this._regionT <= 0) {
       this._regionT = 0.35;
-      const r = T.regionAt(px, pz);
+      const archive = this.world.layout.archive;
+      const r = Math.hypot(px - archive.x, pz - archive.z) < 28 ? 'archive' : Math.hypot(px - this.world.layout.scriptorium.x, pz - this.world.layout.scriptorium.z) < 38 ? 'scriptorium' : Math.hypot(px - this.world.layout.beacon.x, pz - this.world.layout.beacon.z) < 26 ? 'beacon' : T.regionAt(px, pz);
       if (r !== this.region) {
         this.region = r;
         if (mode === 'play') {
@@ -1077,13 +1136,13 @@ export class Game {
     const k = this._gloomHere;
     const cl = this._cleared;
     const want = e.want;
-    // once the Athanor burns the sky opens: the last thing the Work mends is the weather
+    // once the Beacon burns the sky opens: the last thing the Work mends is the weather
     want.overcast = lerp(W.overcast, G.overcast, k) * (1 - 0.7 * cl);
     want.fog = lerp(W.fog, G.fog, k) * (1 - 0.6 * cl);
     want.dim = lerp(W.dim, G.dim, k);
     want.wind = W.wind;
     want.tint.setRGB(lerp(W.tint[0], G.tint[0], k), lerp(W.tint[1], G.tint[1], k), lerp(W.tint[2], G.tint[2], k));
-    // a small lamp at the belt, so that night and the Gloom are dark and not blind
+    // a small lamp at the belt, so that night and the Hush are dark and not blind
     const night = Math.max(e.sky.night || 0, k * 0.8);
     if (night > 0.12 && mode !== 'cutscene') {
       // held high and a step behind, and falling off gently: it must light the road ahead without
@@ -1103,13 +1162,13 @@ export class Game {
     cam.getWorldDirection(_v);
     A.setListener(cam.position.x, cam.position.y, cam.position.z, _v.x, _v.y, _v.z);
     const gloom = clamp(this._gloomHere * 0.8 + this.shades.closeness * 0.4, 0, 1);
-    A.setAmbience({ region: this.region || 'vale', night: e.sky.night || 0, wind: e.atmo.wind, rain: 0, gloom, water: clamp(this._water, 0, 1), height: cam.position.y });
+    A.setAmbience({ region: ({archive:'vale',scriptorium:'mere',beacon:'heights'}[this.region] || this.region || 'vale'), night: e.sky.night || 0, wind: e.atmo.wind, rain: 0, gloom, water: clamp(this._water, 0, 1), height: cam.position.y });
     this._musicT -= dt;
     if (this._musicT <= 0) {
       this._musicT = 0.5;
       let mood = 'none',
         intensity = 0.6;
-      // the Gloom is entered a little deeper than it is left, so its edge does not flicker
+      // the Hush is entered a little deeper than it is left, so its edge does not flicker
       this._inGloom = this._gloomHere > (this._inGloom ? 0.3 : 0.45);
       if (mode === 'title') {
         mood = 'title';
@@ -1121,7 +1180,8 @@ export class Game {
       else if (mode === 'brew' || this.brewing.k > 0.5) {
         mood = this.brew.opus ? 'opus' : 'brew';
         intensity = this.brew.opus ? 0.4 + 0.15 * this.brew.opus.stage + 0.2 * this.brew.progress : 0.4 + 0.5 * this.brew.progress;
-      } else if (this._inGloom) {
+      } else if (['archive','scriptorium','beacon'].includes(this.region)) mood = this.region;
+      else if (this._inGloom) {
         mood = 'gloom';
         intensity = 0.35 + 0.65 * this.shades.closeness;
       } else if ((e.sky.night || 0) > 0.6) mood = 'night';

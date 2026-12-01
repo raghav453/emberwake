@@ -24,7 +24,7 @@ export function listModels(kind = null) {
 export function buildModel(name, seed = 1, opts = null) {
   const entry = REG.get(name);
   if (!entry) throw new Error(`[models] unknown model "${name}"`);
-  const key = opts ? null : `${name}#${seed}`;
+  const key = `${name}#${seed}` + (opts ? '#' + JSON.stringify(opts) : '');
   if (key && CACHE.has(key)) return CACHE.get(key);
   const model = entry.build(seed, opts || {});
   model.name = name;
@@ -32,3 +32,6 @@ export function buildModel(name, seed = 1, opts = null) {
   if (key) CACHE.set(key, model);
   return model;
 }
+
+export function preparedModels() { return [...CACHE.entries()]; }
+export function installPreparedModels(entries) { for (const [key, model] of entries) CACHE.set(key, model); }

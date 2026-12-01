@@ -4,3 +4,6 @@ tools/local.json
 *.log
 .DS_Store
 Thumbs.db
+picture.mp4
+sound.wav
+t[0-9]*.jpg

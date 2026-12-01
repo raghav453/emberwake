@@ -3,6 +3,8 @@
 import { h, s, setText, setClass, setStyle, clamp, clamp01, actionsOf } from './dom.js';
 import { SIGN } from './glyphs.js';
 import { lorePage } from './book.js';
+import { ENDINGS } from '../game/mystery.js';
+import { createArchiveLoading, createArchiveTitle } from './archive-front.js';
 
 const isUp = (c) => c === 'ArrowUp' || c === 'KeyW';
 const isDown = (c) => c === 'ArrowDown' || c === 'KeyS';
@@ -17,7 +19,7 @@ const keyLabel = (k, label) => [h('span', { class: 'tp-key', text: k }), h('span
 // as the isle is raised.
 // ---------------------------------------------------------------------------------------------
 function sigil(cls = '') {
-  const tri = 'M60 14L108 97L12 97Z';
+  const tri = 'M60 14L96 66L60 118L24 66Z';
   const sg = (id, x, y) => s('path', { d: SIGN[id], class: 'tp-sigil-sign', 'data-sign': id, transform: `translate(${x} ${y}) scale(0.8)` });
   return s(
     'svg',
@@ -236,6 +238,7 @@ function createControlsPane() {
     [['E'], 'Use, gather, carry'],
     [['Mouse'], 'Throw. Hold to aim'],
     [['F'], 'Drink'],
+    [['R'], 'Trace a missing memory'],
     [['Q'], 'Next potion'],
     [['1', '7'], 'Choose a potion', '–'],
     [['Tab'], 'The book'],
@@ -319,6 +322,13 @@ function createMenuScreen(game, cls, head) {
     },
     openSettings: () => show('settings', settings),
     openControls: () => show('controls', controls),
+    openCredits: () => show('credits', { el: h('div', { class: 'tp-pane' },
+      h('div', { class: 'tp-h2', text: 'The people behind the light' }),
+      h('p', { class: 'tp-body', text: 'Emberwake is an extension of Tria Prima. This edition adds the Silent Archive, a memory-lens ability, a new field interface, an original investigation and two conclusions.' }),
+      h('p', { class: 'tp-body', text: 'Original game, procedural world, renderer and audio: winchxyz. Released under the MIT license.' }),
+      h('p', { class: 'tp-small tp-dim', text: 'Built with three.js and cannon-es. Fonts: Cormorant Garamond and Inter. Original and third-party license notices accompany this edition.' }),
+      h('a', { class: 'ew-credits-link', href: 'https://github.com/winchxyz/tria-prima', target: '_blank', rel: 'noopener noreferrer', text: 'Original project on GitHub ↗' }),
+      h('button', { class: 'ew-secondary', type: 'button', text: 'Back', on: { click: back } })), key: () => false }),
     ask,
     back,
     refresh() {
@@ -349,25 +359,7 @@ function createMenuScreen(game, cls, head) {
 // Loading
 // ---------------------------------------------------------------------------------------------
 export function createLoading(game) {
-  const D = game.data;
-  const mark = sigil('tp-sigil-load');
-  const label = h('div', { class: 'tp-label tp-loading-label', text: 'Raising the isle' });
-  const el = h('div', { class: 'tp-layer tp-loading' }, h('div', { class: 'tp-loading-inner' }, mark, h('div', { class: 'tp-wordmark tp-wordmark-s', text: D.GAME_TITLE }), label));
-  const ink = mark.querySelector('.tp-sigil-ink');
-  const signs = { sulfur: mark.querySelector('[data-sign="sulfur"]'), salt: mark.querySelector('[data-sign="salt"]'), mercury: mark.querySelector('[data-sign="mercury"]') };
-  const heart = mark.querySelector('.tp-sigil-heart');
-  function set(p, text) {
-    p = clamp01(p);
-    ink.style.strokeDashoffset = (1 - p).toFixed(4);
-    // each sign is lit as the ink reaches its corner
-    setClass(signs.sulfur, 'is-on', p > 0.02);
-    setClass(signs.salt, 'is-on', p >= 0.333);
-    setClass(signs.mercury, 'is-on', p >= 0.666);
-    setClass(heart, 'is-on', p >= 0.999);
-    if (text) setText(label, text);
-  }
-  set(0);
-  return { el, set };
+  return createArchiveLoading(game);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -376,9 +368,10 @@ export function createLoading(game) {
 export function createTitle(game) {
   const D = game.data,
     A = actionsOf(game);
-  const head = h('div', { class: 'tp-title-head' }, sigil('tp-sigil-title is-full'), h('div', { class: 'tp-label tp-title-over', text: 'Isle of ' + D.ISLE }), h('h1', { class: 'tp-wordmark', text: D.GAME_TITLE }), rule('tp-title-rule'));
+  const head = createArchiveTitle(D);
   const scr = createMenuScreen(game, 'tp-title', head);
   scr.el.append(h('div', { class: 'tp-label tp-title-ver', text: D.GAME_VERSION }));
+  scr.el.append(h('div', { class: 'ew-title-credit', text: 'An extension of Tria Prima · Original foundation by winchxyz / MIT' }));
 
   function items() {
     let has = false;
@@ -397,6 +390,7 @@ export function createTitle(game) {
     list.push({ label: has ? 'Begin again' : 'Begin', action: begin });
     list.push({ label: 'Settings', action: scr.openSettings });
     list.push({ label: 'Controls', action: scr.openControls });
+    list.push({ label: 'Credits', action: scr.openCredits });
     return list;
   }
   return {
@@ -426,7 +420,7 @@ export function createPause(game) {
     { label: 'Return', action: () => A.resume() },
     { label: 'Settings', action: scr.openSettings },
     { label: 'Controls', action: scr.openControls },
-    { label: 'Leave the isle', action: () => scr.ask('Leave Morne? Your journey is kept as it stands.', 'Leave', 'Stay', () => A.quitToTitle()) },
+    { label: 'Leave the isle', action: () => scr.ask('Leave Veyr? Your journey is kept as it stands.', 'Leave', 'Stay', () => A.quitToTitle()) },
   ];
   return {
     el: scr.el,
@@ -502,7 +496,7 @@ export function createReader(game, onClose) {
 export function createDead(game) {
   const A = actionsOf(game);
   const rise = h('button', { class: 'tp-dead-rise', type: 'button' }, keyLabel('Enter', 'Rise at the last lantern'));
-  const el = h('div', { class: 'tp-layer tp-dead' }, h('div', { class: 'tp-dead-inner' }, h('div', { class: 'tp-dead-line', text: 'The Gloom takes you.' }), rule('tp-dead-rule'), rise));
+  const el = h('div', { class: 'tp-layer tp-dead' }, h('div', { class: 'tp-dead-inner' }, h('div', { class: 'tp-dead-line', text: 'The Hush takes you.' }), rule('tp-dead-rule'), rise));
   let shownAt = 0;
   const go = () => {
     if (performance.now() - shownAt > 1400) A.respawn();
@@ -533,7 +527,7 @@ export function createEnding(game) {
 
   function lines() {
     const done = D.QUEST.done || { title: '', text: '' };
-    const list = [done.title + '.', 'The Gloom goes back into the ground, the way a tide goes out.', 'Salt holds. Mercury flows. Sulfur burns. The isle remembers its order.', done.text];
+    const list = ENDINGS[game.state.mystery?.ending]?.lines || [done.title + '.', 'The silence breaks.', 'The island remembers.', done.text];
     text.replaceChildren(...list.map((t, i) => h('p', { style: { 'animation-delay': (0.6 + i * 3.4).toFixed(1) + 's' }, text: t })));
   }
   function roll() {
@@ -545,11 +539,11 @@ export function createEnding(game) {
       sigil('tp-sigil-title is-full'),
       h('div', { class: 'tp-wordmark', text: D.GAME_TITLE }),
       rule('tp-title-rule'),
-      h('p', { class: 'tp-lead tp-it', text: 'Every stone, flame and sound of Morne was made in code.' }),
+      h('p', { class: 'tp-lead tp-it', text: ENDINGS[game.state.mystery?.ending]?.name || 'Veyr remembers' }),
       h('div', { class: 'tp-label tp-credits-label', text: 'Your work' }),
-      h('div', { class: 'tp-known tp-credits-stats' }, stat('Time on the isle', time), stat('Potions brewed', st.brewed || 0), stat('Phials thrown', st.thrown || 0), stat('Things gathered', st.picked || 0), stat('Taken by the Gloom', st.deaths || 0)),
+      h('div', { class: 'tp-known tp-credits-stats' }, stat('Time on the isle', time), stat('Potions brewed', st.brewed || 0), stat('Phials thrown', st.thrown || 0), stat('Things gathered', st.picked || 0), stat('Taken by the Hush', st.deaths || 0)),
       h('div', { class: 'tp-label tp-credits-label', text: 'Made with' }),
-      h('p', { class: 'tp-small tp-dim', text: 'three.js and cannon-es. Set in Cormorant Garamond and Inter.' }),
+      h('p', { class: 'tp-small tp-dim', text: 'An Emberwake story adaptation. Original Tria Prima game and procedural world by winchxyz (MIT). Built with three.js and cannon-es; fonts by their respective authors.' }),
       h('button', { class: 'tp-credits-go', type: 'button', on: { click: () => A.resume() } }, keyLabel('Enter', 'Walk the isle'))
     );
   }

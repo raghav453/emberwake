@@ -13,7 +13,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildModel, listModels, modelMeta } from '../src/models/registry.js';
 // Each folder loads on its own, so a broken file in one folder cannot take the viewer down for the others.
-for (const folder of ['flora', 'items', 'nature', 'structures', 'ruins']) {
+for (const folder of ['flora', 'items', 'nature', 'structures', 'ruins', 'emberwake']) {
   try {
     await import(`../src/models/${folder}/index.js`);
   } catch (e) {

@@ -1,20 +1,21 @@
-// The apprentice's book (Tab): journal, the chart and its recipes, ingredients, the Magistra's
+// The apprentice's book (Tab): journal, the chart and its recipes, ingredients, the Keeper's
 // pages, and the map with travel between lit lanterns. The game is paused while it is open and
 // the UI owns the keyboard.
 import { h, s, setClass, rgba, numberWord, clamp, actionsOf } from './dom.js';
 import { createChart } from './chart.js';
 import { signGlyph, glyph, SIGN, MARK } from './glyphs.js';
 import { heatWord } from './brew.js';
+import { evidenceJournal } from './campaign.js';
 
 const BONE = '#ddd5c4';
 const EMBER = '#e2702c';
 const TAU = Math.PI * 2;
 const TABS = [
-  ['journal', 'Journal'],
-  ['chart', 'Chart'],
-  ['ingredients', 'Ingredients'],
-  ['lore', 'Pages'],
-  ['map', 'Map'],
+  ['journal', 'Case file'],
+  ['chart', 'Alchemy'],
+  ['ingredients', 'Field kit'],
+  ['lore', 'Testimony'],
+  ['map', 'Atlas'],
 ];
 const cap = (str) => (str ? str[0].toUpperCase() + str.slice(1) : str);
 const ORDINAL = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
@@ -31,7 +32,7 @@ function hourWord(hr) {
   return 'Night';
 }
 
-/** One page of the Magistra's hand. Shared with the lore reader. */
+/** One page of the Keeper's hand. Shared with the lore reader. */
 export function lorePage(D, id, { reveal = false } = {}) {
   const L = D.LORE[id];
   if (!L) return h('div', { class: 'tp-lore' });
@@ -66,7 +67,7 @@ function miniChart(D, bary) {
 export function createBook(game, icons) {
   const D = game.data;
   const A = actionsOf(game);
-  const el = h('div', { class: 'tp-layer tp-book' });
+  const el = h('div', { class: 'tp-layer tp-book ew-desk' });
   const chart = createChart(game, { book: true });
 
   const tabBtns = {};
@@ -81,8 +82,9 @@ export function createBook(game, icons) {
   const spread = h('div', { class: 'tp-spread' }, left, right);
   const foot = h('div', { class: 'tp-book-foot' });
   const footKey = (keys, label) => h('span', { class: 'tp-foot-item' }, keys.map((k) => h('span', { class: 'tp-key', text: k })), h('span', { class: 'tp-label', text: label }));
-  foot.append(footKey(['A', 'D'], 'Turn the page'), footKey(['W', 'S'], 'Choose'), footKey(['Tab'], 'Close'));
-  el.append(tabs, spread, foot);
+  foot.append(footKey(['A', 'D'], 'Switch section'), footKey(['W', 'S'], 'Choose'), footKey(['Tab'], 'Return'));
+  el.append(h('aside', { class: 'ew-desk-sidebar' }, h('div', { class: 'ew-desk-brand', text: 'VEYR / FIELD ARCHIVE' }), tabs, h('p', { class: 'ew-desk-sidebar-note', text: 'A name. A light. A confession. Keep a record of what the island remembers.' })),
+    h('div', { class: 'ew-desk-main' }, h('header', { class: 'ew-desk-header' }, h('strong', { text: 'Investigation desk' }), h('span', { text: 'The disappearance of Eira Vale' })), spread, foot));
 
   let tab = 'journal',
     on = false;
@@ -101,6 +103,7 @@ export function createBook(game, icons) {
     const stage = state.quest.stage;
     const q = D.QUEST[stage] || { title: '', text: '' };
     left.append(label('The work at hand'), h('div', { class: 'tp-h2', text: q.title }), h('p', { class: 'tp-lead tp-it', text: q.text }));
+    right.append(evidenceJournal(state));
     if (D.QUEST_ORDER.indexOf(stage) >= D.QUEST_ORDER.indexOf('primes')) {
       const list = h('div', { class: 'tp-hunts' });
       for (const id of ['salt', 'mercury', 'sulfur']) {
@@ -114,7 +117,7 @@ export function createBook(game, icons) {
             'div',
             { class: 'tp-hunt' + (got ? ' is-got' : '') },
             signGlyph(id),
-            h('div', null, h('div', { class: 'tp-h3', text: item.name }), h('div', { class: 'tp-small', text: got ? 'Recovered.' + (lifted ? ' The Gloom has lifted from ' + region.replace(/^The /, 'the ') + '.' : '') : hunt.text }))
+            h('div', null, h('div', { class: 'tp-h3', text: item.name }), h('div', { class: 'tp-small', text: got ? 'Recovered.' + (lifted ? ' The Hush has lifted from ' + region.replace(/^The /, 'the ') + '.' : '') : hunt.text }))
           )
         );
       }
@@ -133,14 +136,14 @@ export function createBook(game, icons) {
     const row = (name, n, of) => h('div', { class: 'tp-known-row' }, h('span', { text: name }), h('i'), h('span', { class: 'tp-num', text: `${n} / ${of}` }));
     const hr = game.hud && game.hud.time != null ? game.hud.time : state.time.hour;
     const day = state.time.day || 1;
-    const fire = ['The Athanor is cold.', 'A pilot flame burns in the Athanor.', 'The Athanor burns.'][Math.max(0, Math.min(2, state.world.athanor | 0))];
+    const fire = ['The Beacon is cold.', 'A pilot flame burns in the Beacon.', 'The Beacon burns.'][Math.max(0, Math.min(2, state.world.athanor | 0))];
     const lifted = ['saltwood', 'mere', 'scar'].filter((id) => (state.world.gloom[id] || 0) < 0.5).length;
     right.append(
       label('What is known'),
       h('div', { class: 'tp-known' }, row('Potions written', written, D.POTION_ORDER.length), row('Ingredients found', count(state.known.ingredients), D.INGREDIENT_ORDER.length), row('Pages read', count(state.known.lore), D.LORE_ORDER.length), row('Lanterns lit', count(state.known.lanterns), Object.keys(D.LANTERNS).length)),
       label('The isle'),
       h('p', { class: 'tp-lead tp-it', text: fire }),
-      h('p', { class: 'tp-lead tp-it tp-dim', text: lifted === 3 ? 'The Gloom has gone back into the ground.' : lifted === 0 ? 'The Gloom lies on three places.' : `The Gloom lies on ${numberWord(3 - lifted)} ${3 - lifted === 1 ? 'place' : 'places'} still.` }),
+      h('p', { class: 'tp-lead tp-it tp-dim', text: lifted === 3 ? 'The Hush has gone back into the ground.' : lifted === 0 ? 'The Hush lies on three places.' : `The Hush lies on ${numberWord(3 - lifted)} ${3 - lifted === 1 ? 'place' : 'places'} still.` }),
       label('The hour'),
       h('p', { class: 'tp-lead tp-it', text: `The ${ORDINAL[day] || day + 'th'} day. ${hourWord(hr)}.` })
     );
@@ -164,7 +167,7 @@ export function createBook(game, icons) {
       detail.replaceChildren();
       const p = D.POTIONS[sel.chart];
       if (!p) {
-        detail.append(h('p', { class: 'tp-lead tp-it', text: 'Nothing is written here yet. The Magistra left her pages about the isle.' }));
+        detail.append(h('p', { class: 'tp-lead tp-it', text: 'Nothing is written here yet. The Keeper left her pages about the isle.' }));
         return;
       }
       const n = state.inv.potions[p.id] || 0;
@@ -231,7 +234,7 @@ export function createBook(game, icons) {
         grid.append(h('div', { class: 'tp-cell is-unknown' }, h('span', { class: 'tp-icon' }, h('i', { class: 'tp-loz' })), h('span', { class: 'tp-cell-name', text: 'Unknown' })));
       }
     }
-    left.append(label('Gathered on Morne'), grid);
+    left.append(label('Gathered on Veyr'), grid);
     right.append(detail);
     paint();
     moveSel = (d) => {
@@ -242,7 +245,7 @@ export function createBook(game, icons) {
     activate = null;
   }
 
-  // ---- the Magistra's pages -------------------------------------------------------------------
+  // ---- the Keeper's pages -------------------------------------------------------------------
   function pageLore() {
     const state = st();
     const found = D.LORE_ORDER.filter((id) => state.known.lore[id]);
@@ -258,7 +261,7 @@ export function createBook(game, icons) {
       rows[id] = h('button', { class: 'tp-row', type: 'button', on: { click: () => ((sel.lore = id), paint()), pointerenter: () => ((sel.lore = id), paint()) } }, h('span', { class: 'tp-row-name', text: D.LORE[id].title }));
       list.append(rows[id]);
     }
-    left.append(label(`The notes of Magistra Odile Varn · ${found.length} of ${D.LORE_ORDER.length}`), list);
+    left.append(label(`The notes of Keeper Odile Varn · ${found.length} of ${D.LORE_ORDER.length}`), list);
     paint();
     moveSel = (d) => {
       if (!found.length) return;
@@ -581,7 +584,7 @@ export function createBook(game, icons) {
       );
       list.append(rows[id]);
     }
-    right.append(label('Lanterns of the dead'), list, act, h('p', { class: 'tp-small tp-dim tp-map-note', text: 'A lit lantern keeps your place. If the Gloom takes you, you rise at the last one you lit.' }));
+    right.append(label('Lanterns of the dead'), list, act, h('p', { class: 'tp-small tp-dim tp-map-note', text: 'A lit lantern keeps your place. If the Hush takes you, you rise at the last one you lit.' }));
     paint();
     moveSel = (d) => {
       sel.map = ids[clamp(ids.indexOf(sel.map) + d, 0, ids.length - 1)];

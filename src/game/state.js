@@ -1,5 +1,6 @@
 // The serialisable game state and the transient brew state. Pure data + tiny helpers.
 import { POTION_ORDER, BREW } from './data.js';
+import { createCampaignState } from './campaign-data.js';
 
 export const SAVE_VERSION = 1;
 
@@ -25,9 +26,11 @@ export function createState() {
       lanterns: {}, // lanterns of the dead that have been lit
       regions: {},
     },
-    quest: { stage: 'arrive', gathered: 0 },
+    quest: { stage: 'arrival', gathered: 0 },
+    mystery: { ending: null, lens: false },
+    campaign: createCampaignState(),
     world: {
-      gloom: { saltwood: 1, mere: 1, scar: 1 }, // 1 = under the Gloom, 0 = lifted
+      gloom: { saltwood: 1, mere: 1, scar: 1 }, // 1 = under the Hush, 0 = lifted
       flags: {}, // one-off world changes, e.g. 'bramble:gate': true
       picked: {}, // plant id -> game-seconds when it regrows
       athanor: 0, // 0 cold, 1 pilot flame, 2 relit by the Stone
@@ -78,4 +81,15 @@ export function beltOf(state) {
 }
 export function canCarryMore(state, potionId) {
   return (state.inv.potions[potionId] || 0) < BREW.maxCarry;
+}
+
+// Early prototype saves open at the new Archive. Later progress is retained and given the
+// lens, so this added ability never forces an established player to repeat the opening.
+export function upgradeLegacyArrival(state, saved, start) {
+  if (Object.hasOwn(saved.mystery || {}, 'lens')) return;
+  if (['arrive', 'letter'].includes(state.quest.stage)) {
+    state.quest.stage = 'arrival';
+    state.mystery.lens = false;
+    Object.assign(state.player, { x: start.x, y: start.y, z: start.z, yaw: start.heading || 0, pitch: 0 });
+  } else state.mystery.lens = true;
 }

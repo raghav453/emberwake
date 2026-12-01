@@ -134,6 +134,6 @@ export function mixHex(a, b, t) {
 
 export const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Spell small counts the way the Magistra would. */
+/** Spell small counts the way the Keeper would. */
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 export const numberWord = (n) => (n >= 0 && n < WORDS.length ? WORDS[n] : String(n));

@@ -111,7 +111,7 @@ export class Entities {
     // ---- the cauldron
     if (N.cauldron) this.list.push({ pos: N.cauldron.anchor('surface'), reach: 2.9, verb: 'Brew', name: 'The cauldron', test: () => !this.held, use: () => g.brewing.enter(), owner: N.cauldron, wide: true });
 
-    // ---- the Athanor
+    // ---- the Beacon
     if (N.athanor) {
       const a = N.athanor;
       const mat = heatMaterial();
@@ -134,7 +134,7 @@ export class Entities {
         stone: null,
         loop: null,
       };
-      this.list.push({ pos: socket, reach: 3.2, verb: 'Set the Stone', name: 'The Athanor', test: () => g.state.inv.stone && g.state.world.athanor < 2, use: () => g.endgame.begin(), owner: a, wide: true, prio: 0.2 });
+      this.list.push({ pos: socket, reach: 3.2, verb: 'Set the Stone', name: 'The Beacon', test: () => g.state.inv.stone && g.state.world.athanor < 2, use: () => g.endgame.begin(), owner: a, wide: true, prio: 0.2 });
     }
     for (let i = 1; i <= 4; i++) if (N['candles' + i]) this.candles.push(...fx.attach(N['candles' + i], { on: false, far: 46 }));
 
@@ -397,9 +397,10 @@ export class Entities {
       }
     }
     g.quests.onRead(id);
+    g.save(true);
   }
 
-  // =============================================================================== the Athanor
+  // =============================================================================== the Beacon
   setAthanor(level, instant = false) {
     const a = this.athanor,
       g = this.game;
@@ -433,7 +434,7 @@ export class Entities {
     this.setAthanor(1);
     g.audio.sfx('ignite', { pos: [a.mouth.x, a.mouth.y, a.mouth.z] });
     g.particles.fireball(a.mouth.x, a.mouth.y - 0.2, a.mouth.z, 1.2);
-    g.toast('info', 'The Athanor takes the flame', 'A pilot light. It will not hold the Gloom back for long.');
+    g.toast('info', 'The Beacon takes the flame', 'A pilot light. It will not hold the Hush back for long.');
     g.quests.onKindle();
     g.save();
   }
@@ -758,7 +759,7 @@ export class Entities {
       }
     }
     g.shake(1);
-    g.toast('info', 'The plug is broken', 'The Brimstone Scar lies open.');
+    g.toast('info', 'The plug is broken', 'The Cinder Rift lies open.');
     g.save();
   }
 
@@ -913,7 +914,7 @@ export class Entities {
       pr.placed.object.position.y = pr.at.y + 0.12 + Math.sin(pr.t * 1.1) * 0.045 + (id === 'mercury' && this.lid ? this.lid.k * 0.45 : 0);
     }
 
-    // the Athanor
+    // the Beacon
     const a = this.athanor;
     if (a) {
       a.heat = damp(a.heat, a.level >= 2 ? 1 : a.level === 1 ? 0.5 : 0, 0.8, dt);
@@ -972,7 +973,7 @@ export class Entities {
         gt.fires.length = 0;
         st.world.flags.gate = true;
         w.fx.stamp(gt.x, gt.z, 6, 0, 1);
-        g.toast('info', 'The briar is ash', 'The Saltwood lies open.');
+        g.toast('info', 'The briar is ash', 'The Ashen Wood lies open.');
         g.save();
       }
     }

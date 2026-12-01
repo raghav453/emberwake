@@ -1,4 +1,4 @@
-// The Isle of Morne as a height field: one deterministic function, sampled onto a grid at load.
+// The Isle of Veyr as a height field: one deterministic function, sampled onto a grid at load.
 // X east, Y up, Z south. Sea and lake level is y = 0.
 import { Noise } from '../core/noise.js';
 import { clamp, saturate, lerp, smoothstep, smin, distToSegment2 } from '../core/math.js';
@@ -54,6 +54,8 @@ const CANYON_PTS = [
 ];
 // Sites that need level ground: [name, x, z, inner radius, outer radius, mound lifted first, weight]
 const FLATS = [
+  ['archive', 78, 190, 19, 31, 3, 1],
+  ['scriptorium', 146, 104, 10, 19, 0, 1],
   ['chapel', CHAPEL.x, CHAPEL.z, 17, 38, 8.5, 1],
   ['graves', -54, 104, 13, 26, 2, 0.75],
   ['village', 66, 130, 24, 44, 0, 0.7],
@@ -203,6 +205,9 @@ const PATHS = [
     [58, 104],
     [66, 128],
   ],
+  [[78, 190], [55, 184], [24, 168], [-2, 160]],
+  [[78, 179], [103, 155], [124, 129], [146, 112]],
+  [[140, 98], [125, 82], [112, 66], [90, 44], [88, 8], [107, -42], [112, -70]],
 ].map((p) => new Poly(catmull(p, 5), 24));
 function pathDist(x, z) {
   let d = Infinity;
@@ -219,7 +224,7 @@ export function landDist(x, z) {
   return -d;
 }
 
-/** How much of the Saltwood a point is: 0 east of the ridge, 1 well inside. */
+/** How much of the Ashen Wood a point is: 0 east of the ridge, 1 well inside. */
 function saltwoodWeight(x, z) {
   return smoothstep(-6, -42, x - ridgeX(z)) * smoothstep(-150, -80, z);
 }
@@ -256,7 +261,7 @@ function rawHeight(x, z) {
     if (tor > 0) h += Math.pow(tor, 1.25) * 34 * inl * smoothstep(5, 20, pathDist(x, z));
   }
 
-  // the Saltwood: a low pale basin with dead-flat salt pans
+  // the Ashen Wood: a low pale basin with dead-flat salt pans
   const sw = saltwoodWeight(x, z) * smoothstep(0, 30, L);
   if (sw > 0) {
     const pan = smoothstep(0.08, -0.22, N2.fbm2(x / 70 + 5, z / 70 + 3, 2));
@@ -264,7 +269,7 @@ function rawHeight(x, z) {
     h = lerp(h, basin, sw * 0.9);
   }
 
-  // Greyhorn
+  // Watcher’s Crown
   const dm = Math.hypot(x - PEAK.x, z - PEAK.z);
   if (dm < 180) {
     const mm = Math.pow(smoothstep(178, 0, dm), 1.7);
@@ -274,7 +279,7 @@ function rawHeight(x, z) {
   const d2 = Math.hypot(x + 96, z + 292);
   if (d2 < 95) h += Math.pow(smoothstep(95, 0, d2), 1.5) * (34 + 40 * N3.ridged2(x / 60 + 7, z / 60, 4)) * smoothstep(-30, 30, L);
 
-  // the ridge that walls the Saltwood off, with one slot through it at the gate
+  // the ridge that walls the Ashen Wood off, with one slot through it at the gate
   const rd = RIDGE.dist(x, z, _q);
   if (rd < 40) {
     const along = N2.fbm2(_q.s / 55, 3.3, 2);
@@ -286,7 +291,7 @@ function rawHeight(x, z) {
     h += ridge;
   }
 
-  // the Brimstone Scar: a cone with a crest no one climbs, a bowl, a lava lake, an island in it
+  // the Cinder Rift: a cone with a crest no one climbs, a bowl, a lava lake, an island in it
   const ds = scarDist(x, z);
   if (ds < 130) {
     const lf = smoothstep(-40, 20, L);
@@ -307,7 +312,7 @@ function rawHeight(x, z) {
     }
   }
 
-  // Quickmere
+  // Glassmere
   const dl = mereDist(x, z);
   if (dl < MERE.r + 30) {
     const bed = -0.9 - 5.4 * smoothstep(MERE.r - 6, MERE.r - 46, dl);
@@ -375,6 +380,9 @@ export function heightFn(x, z) {
     h = Math.min(h, lerp(h, bed, smoothstep(8.5, 2.8, rv)));
   }
   h += N3.fbm2(x / 9, z / 9, 2) * 0.24 * (1 - level) * smoothstep(-2, 1.5, h);
+  // The Scriptorium's lost spans cross a real flooded cut.
+  const cut = smoothstep(151.5, 154, x) * smoothstep(174, 170, x) * smoothstep(5.5, 3, Math.abs(z - 104));
+  h = lerp(h, -1.8, cut);
   return h;
 }
 
@@ -393,7 +401,8 @@ export function regionOf(x, z, h) {
  * Sample the island onto its grid. Async so the loading screen can draw between slices.
  * Returns the terrain object every other system reads.
  */
-export async function generateTerrain(tick = null) {
+export async function generateTerrain(tick = null, prepared = null) {
+  if (prepared) return terrainFromArrays(prepared);
   const { n, cell, half } = WORLD;
   const h = new Float32Array(n * n);
   for (let j = 0; j < n; j++) {
@@ -462,6 +471,9 @@ export async function generateTerrain(tick = null) {
       for (const p of PATHS) path = Math.max(path, smoothstep(2.7, 1.1, p.dist(x, z) + N3.n2(x / 3, z / 3) * 0.7));
       let built = 0;
       built = Math.max(built, smoothstep(15, 12, Math.hypot(x - CHAPEL.x, z - CHAPEL.z)));
+      // Author a clear paved courtyard for Emberwake; grass quality elsewhere is unchanged.
+      const courtyard = Math.max(Math.abs(x - 78) - 7.2, Math.abs(z - 191.5) - 6.3);
+      built = Math.max(built, smoothstep(2, -.4, courtyard));
       const rv = RIVER.dist(x, z, q);
       const wetRiver = rv < 12 ? smoothstep(9, 3.5, rv) : 0;
       const dl = mereDist(x, z);
@@ -490,6 +502,13 @@ export async function generateTerrain(tick = null) {
     if (tick && j % 48 === 0) await tick(0.86 + (j / n) * 0.14);
   }
 
+  if (tick) await tick(1);
+  return terrainFromArrays({ h, nrm, maskA, maskB });
+}
+
+export function terrainFromArrays({ h, nrm, maskA, maskB }) {
+  const { n, cell, half } = WORLD;
+  const q = { s: 0, i: 0, t: 0 };
   const T = { ...WORLD, h, nrm, maskA, maskB, river: RIVER, riverBed: RIVER_BED, riverSurf: RIVER_SURF, paths: PATHS, canyon: CANYON };
   const cl = (v) => (v < 0 ? 0 : v > n - 1.001 ? n - 1.001 : v);
   T.heightAt = (x, z) => {
@@ -561,6 +580,5 @@ export async function generateTerrain(tick = null) {
     const i = FLATS.findIndex((f) => f[0] === name);
     return i < 0 ? null : { x: FLATS[i][1], z: FLATS[i][2], y: T.heightAt(FLATS[i][1], FLATS[i][2]), r: FLATS[i][3] };
   };
-  if (tick) await tick(1);
   return T;
 }

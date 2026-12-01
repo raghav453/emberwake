@@ -32,7 +32,7 @@ function handsMissing() {
 async function boot() {
   const probe = document.createElement('canvas').getContext('webgl2');
   if (!probe) {
-    fail('Tria Prima needs WebGL 2 and a graphics card. This browser did not provide them.');
+    fail('Emberwake needs WebGL 2 and a graphics card. This browser did not provide them.');
     return;
   }
   if (handsMissing()) {
@@ -41,7 +41,7 @@ async function boot() {
     const q = new URLSearchParams(location.search);
     q.set('force', '1');
     a.href = location.pathname + '?' + q;
-    fail('Tria Prima is played with a keyboard and a mouse, on a computer with a graphics card. Open this page there.', a);
+    fail('Emberwake is played with a keyboard and a mouse, on a computer with a graphics card. Open this page there.', a);
     return;
   }
   const manual = P.get('still') === '1';

@@ -117,7 +117,7 @@ function mapMarks(st) {
   const lit = st.known.lanterns;
   const L = D.LANTERNS;
   const marks = [
-    { id: 'home', kind: 'home', x: -10, z: 70, name: 'The Athanor' },
+    { id: 'home', kind: 'home', x: -10, z: 70, name: 'The Beacon' },
     { id: 'chapel', kind: 'lantern', x: 18, z: 104, name: L.chapel.name, lit: !!lit.chapel },
     { id: 'saltwood', kind: 'lantern', x: -112, z: 68, name: L.saltwood.name, lit: !!lit.saltwood },
     { id: 'mere', kind: 'lantern', x: 128, z: 86, name: L.mere.name, lit: !!lit.mere },
@@ -787,7 +787,7 @@ const SCENES = {
       return () => {
         if (STILL) return bus.emit('loading', { progress: p, label: 'Raising the isle' });
         let t = 0;
-        const labels = ['Raising the isle', 'Planting the Saltwood', 'Filling the Mere', 'Lighting the fires'];
+        const labels = ['Raising the isle', 'Planting the Ashen Wood', 'Filling the Mere', 'Lighting the fires'];
         const id = setInterval(() => {
           t = Math.min(1, t + 0.012);
           bus.emit('loading', { progress: t, label: labels[Math.min(3, (t * 4) | 0)] });
@@ -851,7 +851,7 @@ const SCENES = {
       return () => {
         st().player.levity = 5.2;
         bus.emit('hurt', { amount: 26, hp: 24 });
-        toast('warn', 'The Gloom is on you', 'Flame unmakes the Shades. Cold holds them still.');
+        toast('warn', 'The Hush is on you', 'Flame unmakes the Shades. Cold holds them still.');
       };
     },
   },
@@ -899,7 +899,7 @@ const SCENES = {
     run() {
       mid(st());
       return () => {
-        toast('quest', 'The three Primes', 'Recover the pure Primes from under the Gloom.');
+        toast('quest', 'The three Primes', 'Recover the pure Primes from under the Hush.');
         toast('lore', 'Of stillness', 'A page is added to the book.');
         toast('pickup', 'Saltwort', '×3', { kind: 'ingredient', id: 'saltwort' });
         toast('info', 'The road is barred by briar', 'Flame would clear it.');

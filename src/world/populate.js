@@ -29,6 +29,10 @@ export function planLayout(T) {
     L.start = { x: 0, z: 250 + d + 5.5, y: 1.0, heading: 0 };
   }
   L.chapel = { ...T.flat('chapel'), ry: 0 };
+  L.archive = { ...T.flat('archive'), ry: 0 };
+  L.scriptorium = { ...T.flat('scriptorium'), ry: 0 };
+  L.beacon = { ...T.flat('circle'), ry: 0 };
+  L.start = { x: L.archive.x, y: L.archive.y + .12, z: L.archive.z + 15, heading: 0 };
   L.lanterns = [
     { id: 'chapel', ...T.flat('lanternChapel') },
     { id: 'saltwood', ...T.flat('lanternSaltwood') },
@@ -128,6 +132,7 @@ function keepOuts(T, L) {
   k.push([L.dock.x, L.dock.z, 10], [L.start.x, L.start.z, 6]);
   k.push([L.gate.x, L.gate.z, 10], [L.rockfall.x, L.rockfall.z, 10], [L.bridge.x, L.bridge.z, 11]);
   k.push([L.bell.x, L.bell.z, 9]);
+  k.push([164, 104, 17]);
   for (const p of L.causeway.piers) k.push([p.x, p.z, 5]);
   k.push([L.causeway.from.x, L.causeway.from.z, 6], [L.causeway.to.x, L.causeway.to.z, 5]);
   for (const s of L.scarStones) k.push([s.x, s.z, 4]);
@@ -167,7 +172,7 @@ function rules() {
     { m: ['tree_pine', 5], spacing: 8.5, want: (c) => (c.region === 'heights' || (c.region === 'vale' && c.h > 24) ? smoothstep(72, 52, c.h) * (0.25 + 0.6 * grove(c, 46, 90)) : 0) * c.soil, scale: [0.8, 1.5], sink: 0.25, collide: true, clear: 2.4, path: 3, slopeMax: 0.5 },
     { m: ['rock_spire', 6], spacing: 34, want: (c) => (c.region === 'heights' && c.h > 40 ? 0.4 : 0), scale: [1.0, 2.4], sink: 0.8, collide: true, clear: 4, path: 4 },
 
-    // ---- the Saltwood: a dead forest turned to salt
+    // ---- the Ashen Wood: a dead forest turned to salt
     { m: ['tree_salt', 6], spacing: 7, want: (c) => (c.region === 'saltwood' ? 0.25 + 0.55 * grove(c, 44, 21) : 0) * (c.h > 5.75 ? 1 : 0.12), scale: [0.85, 1.5], sink: 0.2, collide: true, clear: 2.3, path: 3.2, slopeMax: 0.4 },
     { m: ['salt_crystal', 6], spacing: 11, want: (c) => (c.region === 'saltwood' ? 0.2 + 0.45 * grove(c, 30, 60) : 0), scale: [0.7, 2.0], sink: 0.1, collide: true, clear: 1.8, path: 2.4 },
     { m: ['statue_salt', 6], spacing: 30, want: (c) => (c.region === 'saltwood' ? 0.55 : 0), scale: [1, 1.08], sink: 0.05, collide: true, clear: 2, path: 2.2, slopeMax: 0.2 },
@@ -260,6 +265,20 @@ export async function populate(world, tick = async () => {}) {
     if (key) named[key] = p;
     return p;
   };
+
+  // Emberwake begins in a new observatory courtyard, away from the inherited dock.
+  P('archive', 'memory_archive', L.archive.x, L.archive.y, L.archive.z, 0, { tag: 'archive', far: 850 });
+  P('scriptorium', 'memory_scriptorium', L.scriptorium.x, L.scriptorium.y, L.scriptorium.z, 0, { far: 850 });
+  P('memoryBeacon', 'memory_beacon', L.beacon.x, L.beacon.y, L.beacon.z, 0, { far: 1100 });
+  for (const path of T.paths.slice(-2)) for (let d=9; d<path.len; d+=16) {
+    const p=path.at(d,{}), x=p.x+p.tz*2.9, z=p.z-p.tx*2.9;
+    P(null,'echo_lamp',x,H(x,z),z,0);
+  }
+  P('archiveWaymark', 'waymark', L.archive.x - 15, H(L.archive.x - 15, L.archive.z - 5), L.archive.z - 5, Math.PI / 2);
+  for (let i = 0; i < 12; i++) {
+    const t = i / 11, x = L.archive.x - 14 - t * 57, z = L.archive.z - 3 - t * 25;
+    put('rock_slab', 1 + i % 3, x, z, .7, .45, { collide: false, sink: .12 });
+  }
 
   // --- the landing
   P('dock', 'dock', L.dock.x, 0, L.dock.z, 0, { tag: 'dock' });
@@ -423,7 +442,7 @@ export async function populate(world, tick = async () => {}) {
     ringOf(3, b.x + 9, b.z + 10, 1, 5, (x, z) => ing('weepcap', x, z), dry, 1.5);
   }
 
-  // --- the briar gate into the Saltwood
+  // --- the briar gate into the Ashen Wood
   {
     const g = L.gate;
     P('gate', 'briar_wall', g.x, g.y - 0.15, g.z, g.ry, { scale: 1.3, tag: 'briar' });
@@ -456,7 +475,7 @@ export async function populate(world, tick = async () => {}) {
   ])
     ringOf(2, x, z, 0, 5, (px, pz) => ing('halite', px, pz), dry, 2);
 
-  // --- Quickmere: the causeway, the islet shrine, the drowned belfry
+  // --- Glassmere: the causeway, the islet shrine, the drowned belfry
   {
     const cw = L.causeway;
     cw.piers.forEach((p, i) => P(null, 'causeway_pier', p.x, 0, p.z, p.ry, { seed: 1 + (i % 4), tag: 'pier' }));
@@ -584,7 +603,7 @@ export async function populate(world, tick = async () => {}) {
       const z = 250 + d - r.range(1, 5);
       if (H(x, z) > 1.2 && !inKeep(x, z, 1)) ing('saltwort', x, z);
     }
-    // corpselight and saltwort in the Saltwood, off the path
+    // corpselight and saltwort in the Ashen Wood, off the path
     let c = 0;
     for (let tries = 0; c < 13 && tries < 6000; tries++) {
       const x = r.range(-330, -125),
@@ -598,7 +617,7 @@ export async function populate(world, tick = async () => {}) {
       if (c % 3 === 0) ing('saltwort', x + 2.5, z + 1.5);
       c++;
     }
-    // stormthistle high on Greyhorn
+    // stormthistle high on Watcher’s Crown
     let t = 0;
     for (let tries = 0; t < 4 && tries < 4000; tries++) {
       const x = PEAK.x + r.range(-90, 110),

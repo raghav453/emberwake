@@ -7,6 +7,9 @@
 // listens to game.bus. It never touches three.js. See docs/DESIGN.md section 5.
 import { h, setClass } from './dom.js';
 import { CSS } from './style.js';
+import { CAMPAIGN_CSS } from './campaign-style.js';
+import { ARCHIVE_CSS } from './archive-style.js';
+import { createCampaign } from './campaign.js';
 import { createIcons } from './icons.js';
 import { createHud } from './hud.js';
 import { createBrew } from './brew.js';
@@ -60,11 +63,13 @@ export function createUI(game, opts = {}) {
   const ending = createEnding(game);
   const photo = createPhoto(game);
   const bars = createBars();
+  const campaign = createCampaign(game);
+  root.append(h('style', { text: CAMPAIGN_CSS + ARCHIVE_CSS }));
 
   // bottom to top
-  root.append(...hud.vignettes, hud.el, brew.el, cards.el, toasts.el, bars.el, photo.el, book.el, reader.el, pause.el, dead.el, ending.el, title.el, loading.el);
+  root.append(...hud.vignettes, hud.el, campaign.tracker, campaign.lensStatus, campaign.memoryText, brew.el, cards.el, toasts.el, bars.el, photo.el, book.el, reader.el, pause.el, dead.el, ending.el, title.el, campaign.story, campaign.choice, campaign.decision, loading.el);
 
-  const layers = { hud: hud.el, brew: brew.el, book: book.el, pause: pause.el, dead: dead.el, title: title.el, photo: photo.el, reader: reader.el, ending: ending.el, loading: loading.el };
+  const layers = { hud: hud.el, brew: brew.el, book: book.el, pause: pause.el, dead: dead.el, title: title.el, story: campaign.story, choice: campaign.choice, decision:campaign.decision, photo: photo.el, reader: reader.el, ending: ending.el, loading: loading.el };
   const shown = {};
   function layer(name, on) {
     on = !!on;
@@ -84,6 +89,10 @@ export function createUI(game, opts = {}) {
     const end = ending.phase;
     const endUp = end === 'text' || end === 'credits';
     layer('loading', isLoading);
+    campaign.update();
+    layer('story', m === 'story' && !isLoading);
+    layer('choice', m === 'choice' && !isLoading);
+    layer('decision',m==='decision' && !isLoading);
     if (layer('title', m === 'title' && !isLoading) && m === 'title') title.setOn(true);
     layer('hud', m === 'play' && !reader.open && !endUp);
     if (layer('brew', m === 'brew' && !reader.open)) brew.setOn(m === 'brew' && !reader.open);
@@ -96,7 +105,7 @@ export function createUI(game, opts = {}) {
     layer('reader', reader.open);
     layer('ending', endUp);
     bars.setOn((m === 'cutscene' && !endUp) || end === 'cut' || end === 'text');
-    const quiet = m === 'title' || m === 'pause' || m === 'book' || m === 'dead' || m === 'photo' || isLoading || endUp || reader.open;
+    const quiet = m === 'title' || m === 'story' || m === 'choice' || m === 'decision' || m === 'pause' || m === 'book' || m === 'dead' || m === 'photo' || isLoading || endUp || reader.open;
     setClass(toasts.el, 'is-off', quiet);
     setClass(cards.el, 'is-off', quiet);
     // name cards belong to the walking view: over the pot or a cutscene they wait their turn
@@ -158,7 +167,7 @@ export function createUI(game, opts = {}) {
   });
   on('gloom:lift', (p) => {
     const r = p && D.REGIONS[p.region];
-    if (r) cards.show({ tone: 'gloom', over: 'The Gloom lifts', name: r.name, life: 6 });
+    if (r) cards.show({ tone: 'gloom', over: 'The Hush lifts', name: r.name, life: 6 });
   });
   on('lantern', (p) => {
     const l = p && D.LANTERNS[p.id];
@@ -227,7 +236,8 @@ export function createUI(game, opts = {}) {
     else if (ending.active) used = ending.key(e);
     else {
       const m = game.state.mode;
-      if (m === 'title') used = title.key(e);
+      if (m === 'story' || m === 'choice' || m === 'decision') used = campaign.key(e);
+      else if (m === 'title') used = title.key(e);
       else if (m === 'pause') used = pause.key(e);
       else if (m === 'book') used = book.key(e);
       else if (m === 'dead') used = dead.key(e);
@@ -257,6 +267,7 @@ export function createUI(game, opts = {}) {
     if (dt > 0.1) dt = 0.1;
     watchOpenBook();
     if (game.state.mode !== mode) sync();
+    campaign.update();
     icons.update(dt);
     const m = mode;
     // the HUD view-model also feeds the vignettes during cutscenes

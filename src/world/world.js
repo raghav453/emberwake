@@ -1,4 +1,4 @@
-// The Isle of Morne assembled: land, water, grass, everything that stands on it.
+// The Isle of Veyr assembled: land, water, grass, everything that stands on it.
 import * as THREE from 'three';
 import { generateTerrain } from './heightmap.js';
 import { Terrain, createTerrainMaterial, bindTerrainTextures } from './terrain.js';
@@ -11,6 +11,7 @@ import { createMaterials, Placed, Scatter } from './props.js';
 import { populate } from './populate.js';
 import { buildModel, hasModel } from '../models/index.js';
 import '../models/extra.js';
+import { loadPreparedWorld } from './prepared.js';
 
 export async function createWorld(engine, tick = async () => {}) {
   const world = new World(engine);
@@ -32,7 +33,8 @@ export class World {
   async build(tick) {
     const e = this.engine;
     await tick(0.02, 'Raising the island');
-    this.T = await generateTerrain((p) => tick(0.02 + p * 0.2, 'Raising the island'));
+    const prepared = await loadPreparedWorld();
+    this.T = await generateTerrain(null, prepared);
     bindTerrainTextures(this.T);
     this.fx = new FxMask(e.renderer);
     await tick(0.24, 'Grinding stone');
